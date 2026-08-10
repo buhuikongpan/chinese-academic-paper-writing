@@ -1,0 +1,23 @@
+# Node
+node_modules/
+npm-debug.log*
+
+# 环境与密钥
+.env
+.env.*
+
+# 临时文件
+*.tmp
+*.temp
+*~
+
+# 系统文件
+.DS_Store
+Thumbs.db
+
+# 本地生成物（不入库）
+output/
+dist/
+*.docx
+*.doc
+*.pdf
