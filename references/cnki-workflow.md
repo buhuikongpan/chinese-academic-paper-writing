@@ -5,6 +5,68 @@
 
 ---
 
+## 0. 首次调用配置 cnki MCP（对应 SKILL.md 自检：先询问，不静默跳过）
+
+目标：首次调用技能时检测 cnki MCP 是否可用；不可用则**主动询问用户**是否配置，**同意才动手**，绝不静默自动配或直接降级。
+
+```
+检测 mcp 是否可用
+  ├─ 可用 → 正常走知网流程
+  └─ 不可用 → 先判定「是否已就绪」：
+       已就绪 → 只询问/提示「重启桌面应用即生效」，请用户重启后再试；
+       缺依赖 → 询问用户「是否要我自动配置」：
+         同意 → ① pip install cnki-mcp-server ∧ ② playwright install chromium
+                ③ 备份并写入 MCP 配置（见下「两种宿主」）
+                ④ 明确告知需重启桌面应用，本次会话先降级公开渠道
+         拒绝 / 失败 → 降级公开渠道（用户知情后的降级，非静默跳过）
+```
+
+**两种宿主，写配置的位置不同（先确认宿主）**：
+
+| 宿主 | 配置位置 | 说明 |
+|---|---|---|
+| **dsh**（deepseek-harness / web GUI） | `~/.dsh/profiles/web/cordis.patch.yml` | 用 `@deepseek-ai/dsh-mcp-client` 插件实例；工具名 `mcp__cnki__<rawName>`（如 `mcp__cnki__search_cnki`） |
+| **pi**（旧系统） | `~/.pi/agent/mcp.json` | 用 `{"mcpServers":{"cnki":{...}}}`；工具名即 `search_cnki` 等裸名 |
+
+**dsh 式配置（当前建议）**：在 `~/.dsh/profiles/web/cordis.patch.yml` 追加：
+```yaml
+- insert:
+    - id: mcp-cnki
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: cnki
+        transport: stdio
+        command: C:/.../Python311/python.exe
+        args: ['-m', 'cnki_mcp']
+        env: {}
+        failOnStartupError: false
+```
+
+**判定「已就绪」的检查清单**：
+- [ ] dsh：`~/.dsh/profiles/web/cordis.patch.yml` 含 `dsh-mcp-client` 的 cnki 实例 / pi：`~/.pi/agent/mcp.json` 含 `cnki` 条目，命令指向可运行 python
+- [ ] `python -c "import cnki_mcp"` 成功（cnki-mcp-server 已装）
+- [ ] Chromium 已装：`AppData\Local\ms-playwright\chromium-*` 存在
+- [ ] 用 MCP stdio 客户端连服务器能 `initialize` 并 `list_tools`（关键验证，见下）
+
+**关键独立验证（不依赖 dsh 加载）**：用 mcp 库直连服务器确认它真能初始化并列出工具：
+```python
+import asyncio
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
+async def main():
+    p = StdioServerParameters(command=r"C:/.../Python311/python.exe", args=["-m","cnki_mcp"])
+    async with stdio_client(p) as (r, w):
+        async with ClientSession(r, w) as s:
+            await s.initialize()
+            print([t.name for t in (await s.list_tools()).tools])
+asyncio.run(main())
+```
+> 实测：Python311 下 cnki_mcp 能 initialize 并列出 7 个工具（search_cnki/get_paper_detail/find_best_match/export_gbt7714/format_citation/browse_journals/export_papers）。
+
+> ⚠️ 本轮已知坑：环境中若有 Python311 + Python312 双解释器，`python` 可能解析到 312 而所有包装在 311——先统一到包最全的 311（或让 mcp.json 用 311 绝对路径），再验证。
+
+---
+
 ## 1. 文献生命周期总览
 
 ```
@@ -119,9 +181,10 @@
 3. 需要摘要支撑综述写作时（综述段落的“述”需要真实摘要素材）
 
 **在线优先出版（网络首发）文献处理：**
-- 详情页无卷期页码（如航空学报 2026 网络首发）→ 著录已知信息并标 `（卷期页码待核）`，交付时提醒用户知网核对
-- 首发的日期与正式出版年份可能不同 → **著录以详情页正式出版信息为准**，交付说明中列出待核清单
-- 详情页返回空（页面未抓到）→ 重试一次；仍空则按检索信息著录+待核标记，不虚构卷期页码
+- 一律按 GB/T 7714 电子资源 `[J/OL]` 完整著录：`作者.题名[J/OL].刊名,页码[引用日期].urlid链接`。缺卷期页码时，**用 `export_gbt7714` 一键取知网官方引文补齐**（自动含 `[J/OL]`+页码+引用日期+`link.cnki.net` 链接）。
+- ⚠️ **严禁自创括号标注**：不在正文/参考文献中出现「（卷期页码待核）」「（网络首发）」等——GB/T 7714 无此著录要素（见 SKILL 反面教材 #3）。
+- 首发日期与正式出版年份可能不同 → **著录以详情页正式出版信息为准**；缺失/存疑字段写入交付「待知网核对」清单（清单在交付说明里，**不进正文著录**）。
+- 详情页返回空（页面未抓到）→ 重试一次；仍空则按检索信息著录，把缺字段登记到交付「待知网核对」清单，**不虚构卷期页码**。
 
 ---
 
@@ -190,7 +253,7 @@
 ### 5.2 判定规则
 
 - **通过** → 记录溯源凭证（URL），可写入
-- **存疑**（题名对但卷期页码对不上）→ 标记"信息待核"，优先以检索结果为准确认
+- **存疑**（题名对但卷期页码对不上）→ 标记"信息存疑"，写入交付「待知网核对」清单，优先以检索结果为准确认（**争议字段只进清单，不在正文著录里加自创标注**）
 - **查不到** → 删除该文献，正文对应调整；向用户说明
 
 ### 5.3 被引量信息的使用
@@ -395,6 +458,8 @@ playwright install chromium   # 若 `playwright install` 失败，可指定镜�
 ---
 
 ## 附录2：终稿校验脚本（每次生成 docx 后必跑）
+
+> 可执行脚本见 **`tools/check_docx.py`**（本附录保留源码示例供参考，实际运行用 tools/ 版本）。
 
 保存为 `check_docx.py`，用 `python check_docx.py <文件路径>` 运行。检查项：引用编号递增、幽灵引用、字数、AI腔禁用词。**任一 FAIL 必须修复后重新生成。**
 

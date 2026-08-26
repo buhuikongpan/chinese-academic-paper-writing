@@ -1,0 +1,75 @@
+# 版式配置中心（layout.yaml）
+# 用途：字体/字号/页边距/行距 的集中配置，供生成模块读取，按文档类型取一套。
+# 说明：以下为国内高校通行做法（非国标硬性规定），**务必以院校教务处最新规范为准**。
+# 文档结构参考 GB/T 7713.1-2025；引用格式 GB/T 7714-2015；排版细节以校内模板为准。
+
+# ========== 课程设计/开发报告（推荐值，字体偏大便于阅卷） ==========
+course:
+  paper: A4
+  margins: {top: 2.54, bottom: 2.54, left: 3.17, right: 3.17}  # cm
+  title:      {zh: 黑体, en: Times New Roman, size: 22, align: center, bold: true}
+  subtitle:   {zh: 黑体, en: Times New Roman, size: 16, align: center, bold: true}
+  h1:         {zh: 黑体, en: Times New Roman, size: 16, align: center, bold: true}
+  h2:         {zh: 黑体, en: Times New Roman, size: 14, align: left, bold: true}
+  h3:         {zh: 黑体, en: Times New Roman, size: 12, align: left, bold: true}
+  body:       {zh: 宋体, en: Times New Roman, size: 12, align: justify, bold: false}
+  ref:        {zh: 宋体, en: Times New Roman, size: 10.5, align: left, bold: false}
+  table_head: {zh: 黑体, en: Times New Roman, size: 10.5, align: center, bold: true}
+  table_cell: {zh: 宋体, en: Times New Roman, size: 10.5, align: center, bold: false}
+  header_footer: {zh: 宋体, en: Times New Roman, size: 10.5, align: center, bold: false}
+  paragraph:
+    first_line_indent_char: 2        # 首行缩进 2 字符
+    line_spacing: 1.5
+    spacing_before_h1: [18, 12]       # 一级标题 段前/段后 pt
+    spacing_before_h2: [12, 6]
+    body_after: 2
+  chapter_page_break: true            # 每个一级标题（章）另起一页
+
+# ========== 本科毕业论文（各校差异大，以校内模板为准） ==========
+undergrad:
+  paper: A4
+  margins: {top: 2.5, bottom: 2.5, left: 3.0, right: 2.5}  # cm，左可有装订线 0.5
+  title:      {zh: 黑体, en: Times New Roman, size: 22, align: center, bold: true}
+  h1:         {zh: 黑体, en: Times New Roman, size: 16, align: center, bold: true}
+  h2:         {zh: 黑体, en: Times New Roman, size: 14, align: left, bold: true}
+  h3:         {zh: 黑体, en: Times New Roman, size: 12, align: left, bold: false}
+  body:       {zh: 宋体, en: Times New Roman, size: 12, align: justify, bold: false}
+  abstract_title: {zh: 黑体, en: Times New Roman, size: 16, align: center, bold: true}
+  abstract_body:  {zh: 宋体, en: Times New Roman, size: 10.5, align: justify, bold: false}
+  keyword_title:  {zh: 黑体, en: Times New Roman, size: 14, align: left, bold: true}
+  keyword_body:   {zh: 宋体, en: Times New Roman, size: 12, align: left, bold: false}
+  ref:        {zh: 宋体, en: Times New Roman, size: 10.5, align: left, bold: false}
+  ack_body:   {zh: 宋体, en: Times New Roman, size: 12, align: justify, bold: false}
+  header:     {zh: 宋体, en: Times New Roman, size: 10.5, align: center, bold: false}
+  page_no:    {zh: -, en: Times New Roman, size: 10.5, align: center, bold: false}
+  table_head: {zh: 黑体, en: Times New Roman, size: 10.5, align: center, bold: true}
+  table_cell: {zh: 宋体, en: Times New Roman, size: 10.5, align: center, bold: false}
+  figure_caption: {zh: 宋体, en: Times New Roman, size: 10.5, align: center, bold: false}
+  paragraph:
+    first_line_indent_char: 2
+    line_spacing: 1.5
+  chapter_page_break: true
+
+# ========== GB/T 7713.2-2022 附录B（公开发表期刊论文用） ==========
+gbt77132:
+  front:
+    cn_title: {zh: 黑体, size: 18}
+    author:   {zh: 楷体, size: 12}
+    abstract_head: {zh: 黑体, size: 9}
+    abstract_body: {zh: 仿宋, size: 9}
+    en_title: {zh: 黑体, size: 14}
+  body:
+    h1:   {zh: 黑体, size: 12}
+    h2:   {zh: 黑体, size: 10.5}
+    body: {zh: 宋体, size: 10.5}
+    figure_table_caption: {zh: 黑体, size: 9}
+    table_content: {zh: 宋体, size: 9}
+    ref_head: {zh: 黑体, size: 12}
+    ref_body: {zh: 宋体, size: 9}
+
+# ========== 引用上标 ==========
+citation:
+  superscript: true           # 全文引用一律上标
+  superscript_size: 12        # 与正文同号（小四12pt）
+  ref_first_line_indent: -0.74  # 悬挂缩进 cm（编号顶格）
+  ref_left_indent: 0.74

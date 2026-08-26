@@ -2,6 +2,7 @@
 
 > 与 `humanizer-academic.md` 配合：该文件是"规则与改写方向"，本文件是"客观检测工具"。
 > **每次生成论文/报告后必跑**，与终稿校验（cnki-workflow.md 附录2）并列，任一 FAIL 修复后重跑。
+> 可执行脚本见 **`tools/ai_detector.py`**（本文件仅保留规则与示例，无需从 markdown 复制）。
 
 ---
 
