@@ -19,6 +19,7 @@ Thumbs.db
 output/
 dist/
 *.docx
+!templates/standard.docx
 *.doc
 *.pdf
 
