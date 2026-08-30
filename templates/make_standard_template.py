@@ -131,11 +131,53 @@ def make_rpr(face, bold):
     return rpr
 
 
+def add_ref_numbering(doc):
+    """新增参考文献自动编号定义：格式 [%1]，编号在悬挂区外、文本从 0.74cm 起、续行与正文对齐。
+
+    返回 numId（WPS/Word 打开即自动编号，增删条目编号自动重排）。
+    这是标准做法——编号作为列表编号渲染在文本区外，不参与正文文本编排。"""
+    numbering = doc.part.numbering_part.element
+    abstract_num = OxmlElement('w:abstractNum')
+    ids = [int(el.get(qn('w:abstractNumId'))) for el in numbering.findall(qn('w:abstractNum'))]
+    aid = (max(ids) + 1) if ids else 0
+    abstract_num.set(qn('w:abstractNumId'), str(aid))
+    nsid = OxmlElement('w:nsid')
+    nsid.set(qn('w:val'), '%08X' % (0x4D5A0000 + aid))
+    abstract_num.append(nsid)
+    ml = OxmlElement('w:multiLevelType')
+    ml.set(qn('w:val'), 'singleLevel')
+    abstract_num.append(ml)
+    lvl = OxmlElement('w:lvl')
+    lvl.set(qn('w:ilvl'), '0')
+    for tag, val in (('w:start', '1'), ('w:numFmt', 'decimal'), ('w:lvlText', '[%1]'), ('w:lvlJc', 'left')):
+        el = OxmlElement(tag)
+        el.set(qn('w:val'), val)
+        lvl.append(el)
+    ppr = OxmlElement('w:pPr')
+    ind = OxmlElement('w:ind')
+    ind.set(qn('w:left'), '420')      # 文本起点 0.74cm
+    ind.set(qn('w:hanging'), '420')   # 编号外置：首行编号在文本区外，续行与正文对齐
+    ppr.append(ind)
+    lvl.append(ppr)
+    abstract_num.append(lvl)
+    numbering.append(abstract_num)
+    num = OxmlElement('w:num')
+    nums = [int(el.get(qn('w:numId'))) for el in numbering.findall(qn('w:num'))]
+    nid = (max(nums) + 1) if nums else 1
+    num.set(qn('w:numId'), str(nid))
+    ab = OxmlElement('w:abstractNumId')
+    ab.set(qn('w:val'), str(aid))
+    num.append(ab)
+    numbering.append(num)
+    return nid
+
+
 def main():
     doc = Document()
     fix_doc_defaults(doc)
     doc.core_properties.creator = ''   # 不残留 python-docx 元数据（作者留空由用户填写）
     doc.core_properties.last_modified_by = ''   # lastModifiedBy 同样清空
+    add_ref_numbering(doc)   # [%1] 参考文献自动编号（编号外置、续行与正文对齐）
 
     # ---- 页面：A4 上下2.54 左右3.17（报告/论文通行值） ----
     sec = doc.sections[0]
@@ -181,9 +223,11 @@ def main():
     # ---- 参考条目：五号 悬挂缩进0.74cm ----
     rs = doc.styles.add_style('参考条目', WD_STYLE_TYPE.PARAGRAPH)
     style_fonts(rs, '宋体', 10.5)
-    rs.paragraph_format.left_indent = Cm(0.74)
-    rs.paragraph_format.first_line_indent = Cm(-0.74)
-    _no_first_indent(rs)   # 悬挂：firstLine=-420 + firstLineChars=0（防字符缩进覆盖悬挂）
+    # 缩进/编号一律交给自动编号定义（add_ref_numbering 的 lvl ind），样式只承载字体行距，
+    # 避免「样式 left + 列表 lvl ind」叠加成双倍缩进
+    rs.paragraph_format.left_indent = Cm(0)
+    rs.paragraph_format.first_line_indent = Pt(0)
+    _no_first_indent(rs)
     rs.paragraph_format.line_spacing_rule = WD_LINE_SPACING.MULTIPLE
     rs.paragraph_format.line_spacing = 1.5
 

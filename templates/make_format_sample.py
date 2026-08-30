@@ -18,7 +18,7 @@ import sys
 
 from docx import Document
 from docx.shared import Pt, Cm
-from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_LINE_SPACING
+from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_LINE_SPACING, WD_TAB_ALIGNMENT
 from docx.enum.table import WD_TABLE_ALIGNMENT, WD_ALIGN_VERTICAL
 from docx.oxml.ns import qn
 from docx.oxml import OxmlElement
@@ -37,6 +37,20 @@ REF_EXAMPLES = [
 ]
 
 CIT_RE = re.compile(r'(\[\d+(?:[-,]\d+)*\])')
+
+
+def find_ref_num_id(doc):
+    """在模板 numbering 中查找 [%1] 自动编号的 numId。"""
+    numbering = doc.part.numbering_part.element
+    for num in numbering.findall(qn('w:num')):
+        abid = num.find(qn('w:abstractNumId')).get(qn('w:val'))
+        for ab in numbering.findall(qn('w:abstractNum')):
+            if ab.get(qn('w:abstractNumId')) == abid:
+                lvl = ab.find(qn('w:lvl'))
+                lt = lvl.find(qn('w:lvlText')) if lvl is not None else None
+                if lt is not None and lt.get(qn('w:val')) == '[%1]':
+                    return num.get(qn('w:numId'))
+    return None
 
 
 def set_font(run, western='Times New Roman', chinese='宋体', size=12, bold=False):
@@ -153,7 +167,12 @@ def main():
     doc.add_paragraph('参考文献', style='Heading 1')
     for i, item in enumerate(REF_EXAMPLES, 1):
         p = doc.add_paragraph(style='参考条目')
-        set_font(p.add_run('[%d]' % i), size=10.5)
+        pPr = p._p.get_or_add_pPr()
+        numPr = OxmlElement('w:numPr')
+        ilvl = OxmlElement('w:ilvl'); ilvl.set(qn('w:val'), '0')
+        numId = OxmlElement('w:numId'); numId.set(qn('w:val'), str(find_ref_num_id(doc)))
+        numPr.append(ilvl); numPr.append(numId)
+        pPr.insert(1, numPr)
         set_font(p.add_run(item), size=10.5)
     add_body(doc, '注：以上为 GB/T 7714-2025 各文献类型著录骨架示例（[J]期刊、[J/OL]网络首发、[D]学位论文、'
                   '[M]图书、[S]标准），正式使用时一律替换为经知网核实的真实文献引文，不得直接沿用示例文字。')

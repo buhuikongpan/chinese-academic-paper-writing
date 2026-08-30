@@ -41,6 +41,8 @@ def load(docx_path):
             'sw': z.read('word/stylesWithEffects.xml').decode('utf-8'),
             'core': z.read('docProps/core.xml').decode('utf-8')
             if 'docProps/core.xml' in z.namelist() else '',
+            'numbering': z.read('word/numbering.xml').decode('utf-8')
+            if 'word/numbering.xml' in z.namelist() else '',
             'foot': [n for n in z.namelist() if 'footer' in n],
         }
     finally:
@@ -109,8 +111,10 @@ def audit_template(path=None):
     print('-- D. 参考条目（GB/T 7714 著录排版）--')
     rs = style_block(styles, styleid=None, name='参考条目')
     check('参考条目 宋体五号 sz=21', 'w:eastAsia="宋体"' in rs and 'w:sz w:val="21"' in rs)
-    check('参考条目 悬挂缩进0.74cm且无字符单位', 'w:left="420"' in rs and 'w:hanging="420"' in rs
+    check('参考条目 样式无缩进(缩进交给自动编号)', 'w:left="420"' not in rs and 'w:hanging' not in rs
           and 'w:firstLineChars="200"' not in rs)
+    check('模板含 [%1] 自动编号(外置悬挂/续行对齐)', 'w:lvlText w:val="[%1]"' in d['numbering']
+          and 'w:hanging="420"' in d['numbering'] and 'w:left="420"' in d['numbering'])
     check('参考条目 1.5倍行距', 'w:line="360"' in rs and 'w:lineRule="auto"' in rs)
 
     print('-- E. 图表题 --')
@@ -197,11 +201,17 @@ def audit_doc(path):
     check('表格应用三线表样式', bool(m) and m.group(1) == '三线表')
     print('-- 引用结构 --')
     check('TOC 域', 'TOC \\o' in doc)
-    check('updateFields 自动更新', 'updateFields' in d['settings'])
+    check('updateFields（域联动模式必需；静态自动编号模式无需）',
+          'updateFields' in d['settings'] or 'REF BkLit' not in doc)
     bs = re.findall(r'<w:bookmarkStart w:id="(\d+)" w:name="(BkLit\d+)"/>', doc)
     n_ref = len(bs)
-    check('正文 REF 域与参考文献书签均存在', doc.count('REF BkLit') > 0 and n_ref > 0,
-          'REF=%d 书签=%d' % (doc.count('REF BkLit'), n_ref))
+    has_ref = 'REF BkLit' in doc
+    if has_ref:
+        check('正文 REF 域与参考文献书签均存在', doc.count('REF BkLit') > 0 and n_ref > 0,
+              'REF=%d 书签=%d' % (doc.count('REF BkLit'), n_ref))
+    else:
+        check('静态引用模式：参考文献用自动编号(numPr)',
+              '<w:numPr>' in doc and 'w:vertAlign w:val="superscript"' in doc)
     check('参考文献标题存在', '参考文献' in doc)
 
     print('-- 内容与引用深层 --')
@@ -214,10 +224,13 @@ def audit_doc(path):
     be2 = {m.group(1) for m in re.finditer(r'<w:bookmarkEnd w:id="(\d+)"/>', doc)}
     names = {n for _, n in bs}
     ids = [int(i) for i, _ in bs]
-    check('参考文献书签 BkLit1..N 齐全', n_ref > 0 and all(('BkLit%d' % k) in names for k in range(1, n_ref + 1)))
-    check('书签 ID 唯一且 start/end 配对', len(ids) == len(set(ids)) and all(str(i) in be2 for i in ids))
-    nums = sorted({int(x) for x in re.findall(r'REF BkLit(\d+)', doc)})
-    check('正文 REF 覆盖 1..N 连续', nums == list(range(1, len(nums) + 1)), str(nums))
+    if has_ref:
+        check('参考文献书签 BkLit1..N 齐全', n_ref > 0 and all(('BkLit%d' % k) in names for k in range(1, n_ref + 1)))
+        check('书签 ID 唯一且 start/end 配对', len(ids) == len(set(ids)) and all(str(i) in be2 for i in ids))
+        nums = sorted({int(x) for x in re.findall(r'REF BkLit(\d+)', doc)})
+        check('正文 REF 覆盖 1..N 连续', nums == list(range(1, len(nums) + 1)), str(nums))
+    else:
+        check('正文上标引用编号存在', 'w:vertAlign w:val="superscript"' in doc)
     tcw = re.findall(r'<w:tcW[^>]*w:w="(\d+)"', doc)
     check('表格列宽合计≈正文宽(8278)', tcw and abs(sum(int(x) for x in tcw[:3]) - 8278) < 100,
           '合计 %s' % (sum(int(x) for x in tcw[:3]) if tcw else 0))

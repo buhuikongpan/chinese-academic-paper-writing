@@ -32,9 +32,13 @@ for n in order:
 ok1 = first == sorted(first) and first == list(range(1, len(first) + 1))
 print('编号递增连续:', 'PASS' if ok1 else 'FAIL', first)
 
-# 2. 幽灵引用 / 凑数文献
+# 2. 幽灵引用 / 凑数文献（兼容两种模式：域联动 [n] 前缀文本 / WPS 自动编号 numPr）
+from docx.oxml.ns import qn as _qn
 refs = [re.match(r'^\[(\d+)\]', t).group(1) for t in paras if re.match(r'^\[\d+\]', t.strip())]
-ref_nums = set(range(1, len(refs) + 1))
+num_pr_count = sum(1 for _p in doc.paragraphs
+                   if _p._p.pPr is not None and _p._p.pPr.find(_qn('w:numPr')) is not None)
+n_list = len(refs) if refs else num_pr_count
+ref_nums = set(range(1, n_list + 1))
 used = set(order)
 ok2 = ref_nums == used
 print('引用-列表一一对应(无幽灵/无凑数):', 'PASS' if ok2 else 'FAIL', '列表', sorted(ref_nums), '正文用', sorted(used))
