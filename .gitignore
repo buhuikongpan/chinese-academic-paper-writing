@@ -21,3 +21,7 @@ dist/
 *.docx
 *.doc
 *.pdf
+
+# Python 编译缓存
+__pycache__/
+*.pyc

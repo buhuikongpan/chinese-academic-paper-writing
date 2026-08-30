@@ -161,6 +161,29 @@ def add_toc(doc):
 
 **自动刷新页码**（探测 Word → WPS；均无则提示手动）。WPS **COM 兼容层**不支持 `InsertCrossReference` 与 `Fields.Update`（编程接口缺失），但 OOXML 书签+REF 域文件 WPS **能正常显示、可「Ctrl+A→F9」或右键「更新域」刷新**——WPS 环境的域联动用 `tools/wps_cross_refs.py` 生成（自动写入 `<w:updateFields/>`，打开即提示更新），手动一键全量刷新用 `tools/wps_refresh_fields.js`（WPS JS 宏）/VBA，替代 COM。
 
+**轻量探测（只读，供三段式 ① 询问自动检测）**：① 问「装了什么软件」时用户可能不确定，由 agent 直接检测——**查注册表/环境变量，不启动进程、不改动系统**，探测结果默认静默，仅用户不确定时提示：
+
+| 软件 | 只读探测点（任一命中即视为已装） |
+|---|---|
+| Word | 注册表 `HKCR\Word.Application`；`HKLM\SOFTWARE\Microsoft\Office\ClickToRun\Configuration`（含 WORD）；`C:\Program Files\Microsoft Office\root\Office*\WINWORD.EXE` |
+| WPS | 注册表 `HKCR\KWPS.Application`；`HKCU\SOFTWARE\Kingsoft\Office\*`；`%APPDATA%\Kingsoft\WPS Office\*\office6\wps.exe` |
+
+```python
+# detect_office.py（Windows 只读注册表，不启动进程；结果只回答「装了哪些」）
+import winreg
+def has_key(root, sub):
+    try: winreg.OpenKey(root, sub).Close(); return True
+    except OSError: return False
+def detect():
+    res = []
+    if has_key(winreg.HKEY_CLASSES_ROOT, 'Word.Application'): res.append('Word')
+    if has_key(winreg.HKEY_CLASSES_ROOT, 'KWPS.Application'): res.append('WPS')
+    return res or ['未探测到 Word/WPS（可能装了 LibreOffice 等开源套件——走 UNO 而非 COM，暂不纳入自动链路；按纯静态或用户回答处理）']
+if __name__ == '__main__': print(detect())
+```
+
+> 探测 ≠ 生成路径决定：「能否 COM 自动刷新」最终以能否 `Dispatch` 成功为准（下方 refresh_toc.py）；LibreOffice/OnlyOffice 走 UNO API 非 COM，进程连接脆、跨版本兼容差，现实不纳入 COM 自动刷新链路。
+
 ```python
 # refresh_toc.py
 import sys, win32com.client as win32

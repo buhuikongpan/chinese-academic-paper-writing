@@ -1,10 +1,11 @@
 # -*- coding: utf-8 -*-
-"""WPS 参考文献点击跳转（书签＋超链接）——wps_link_refs
+"""参考文献点击跳转（书签＋超链接）——wps_link_refs
 
-适用：目标环境为 WPS 时，让正文上标引用 [n] 可点击、跳转到参考文献对应条目。
-背景：WPS 兼容层不支持 InsertCrossReference 域联动（见 citation-refs.md §四·补），
-本脚本改用 OOXML 原生书签（w:bookmarkStart/End）＋内部超链接（w:hyperlink w:anchor）
-实现「点正文引用 → 跳参考文献编号」，WPS 与 Word 均支持，编号变更走重新生成。
+适用：**备选方案**——仅当用户明确要「蓝色可点超链接」样式（如电子演示强调可点性）时使用；
+域联动方案（wps_cross_refs 的 REF 域带 \h）已自带 Ctrl+单击跳转，一般无需本脚本（见
+citation-refs.md §四·补）。
+本脚本用 OOXML 原生书签（w:bookmarkStart/End）＋内部超链接（w:hyperlink w:anchor）实现
+「点正文引用 → 跳参考文献编号」，Word/WPS 均支持；不做编号同步，编号变更走重新生成。
 
 用法：
     python wps_link_refs.py 论文.docx [-o 论文_跳转.docx] [--keep-color]

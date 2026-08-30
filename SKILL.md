@@ -1,7 +1,7 @@
 ---
 name: chinese-academic-paper-writing
 description: 中文论文/研究报告/本科毕业论文写作辅助。文献引用格式遵循 GB/T 7714-2025，文档结构参考 GB/T 7713.1-2025。内置知网联动文献工作流（cnki MCP 检索/核实/引用格式化，公开渠道兜底），选题后自动预检索近10年文献、逐条溯源核实、按首次出现顺序编号。字体字号页边距等排版参数汇总国内高校通行做法（非国标硬性规定），使用本科毕业论文模式时请以所在院校最新规范为准。内置去AI味质检，生成内容自动避开 AI 腔调。v6 重构：三段式工作流「询问→工作→复核」、模块化 references。
-version: 6.1.0
+version: 6.2.0
 tags:
   - academic
   - paper
@@ -44,10 +44,13 @@ disable-model-invocation: false
 ```
 ① 询 问 （开工前置门槛：未确认完，不进入 ②）
    文档类型 / 篇幅 / 署名 / 文献需求
-   ★当前环境是否 WPS？(WPS/Word/其他)
-   ★引用联动需求（问环境时一并问清，见 citation-refs.md §四）：
-      域联动自动编号（改编号即全文同步）/ 点击跳转即可 / 静态即可
-        （Word 默认域联动；WPS 默认静态+跳转，用户要域联动 → 走 wps_cross_refs 域模式）
+   ★办公软件环境（问「装了什么软件」而非「用什么打开」——装了哪些决定能否用 COM
+     自动刷新目录/编号；可多选，不确定 → 只读自动探测，见 format-layout.md §自动刷新页码）：
+     装了 Microsoft Word / 装了 WPS Office / 都不确定 → 帮我检测
+   ★引用联动效果（讲行为不讲术语，见 citation-refs.md §四）：
+     ① 全自动联动（推荐）：增删/修改任意一条参考文献 → 全文编号+目录页码自动重排同步，
+        正文引用还能 Ctrl+单击跳到文末对应文献（REF 域带 \h，Word/WPS 通用）
+     ② 纯静态：普通文字不联动不能点，生成最稳定，适合交 PDF/打印等无需点击跳转的场景
    章节分页方式（并入同一决策点）
    → 产出参数配置 + 文献池范围 + environment 标记 + 引用联动模式
         │
@@ -55,10 +58,12 @@ disable-model-invocation: false
 ② 工 作 （按文档类型分层：课程走快速路径 / 毕业论文走全流程）
    文献：知网 MCP 主路径 + 透明保险丝
         预检索 → 初筛 → 候选表交用户确认 → 写作 → 终稿核实
-   生成：版式/字体/引用/目录——environment=WPS：
-     默认静态+超链接跳转（wps_link_refs）；用户选域联动 → wps_cross_refs
-     （REF 域 + updateFields 打开即自动更新）+ wps_refresh_fields 宏；
-     Word → 域联动默认开 + COM 刷新（toc_refresher）
+   生成：版式/字体/引用/目录——先读 environment（已装软件=能力，决定生成路径）：
+     装有 Word（含双装）→ 域联动默认开 + COM 自动刷新（toc_refresher）；
+       用户偏好用 WPS 打开 → 交付说明写 WPS 侧刷新提示（Ctrl+A→F9）
+     仅 WPS → 用户选联动：wps_cross_refs（REF 域+updateFields 打开即更新）
+       + wps_refresh_fields 宏；选纯静态：不生成域
+     都没装/未知 → 纯静态最稳
    去AI味：生成中规避（A级禁用词=0）
         │
         ▼
@@ -69,7 +74,7 @@ disable-model-invocation: false
 
 **三段式铁律**：
 - ① 未问完不进入 ②（绝不做「不同参数直接生成」）。
-- ② 生成前先读 `environment` 与 ① 确认的引用联动模式：Word → 域联动默认开 + COM 刷新；WPS → 默认静态+跳转，要域联动时用 `tools/wps_cross_refs.py` 生成 OOXML REF 域 + `<w:updateFields/>`（打开即自动更新，无需 COM），手动全量刷新用 `tools/wps_refresh_fields.js` 宏；其他/不确定 → 纯静态最稳。
+- ② 生成前先读 `environment`（装了什么软件=能力，不指用户用什么打开）：装有 Word（含 Word+WPS 双装）→ 域联动默认开 + COM 刷新，产物拿到 WPS 打开照样联动（wps_cross_refs 的 REF 域带 `\h`，Ctrl+单击即跳转）；仅 WPS → 用户选联动时用 `tools/wps_cross_refs.py` 生成 OOXML REF 域 + `<w:updateFields/>`（打开即自动更新，无需 COM），手动全量刷新用 `tools/wps_refresh_fields.js` 宏；用户选纯静态或软件未知 → 不生成域最稳。
 - ③ 未 PASS 不交付（引用编号/去AI味/查重 全过才可，见 `references/citation-refs.md` §三、`references/ai-detector.md`、`references/plagiarism-workflow.md`）。
 
 ---
