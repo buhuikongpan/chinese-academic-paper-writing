@@ -81,20 +81,28 @@ def make_ref_field(num, rpr_src=None):
 
 
 def citation_to_fragments(text, rpr_src):
-    """'[2-5]' → ['[', REF(2), '-', REF(5), ']'] 的元素列表（静态文本用 run，编号用域）。"""
+    """'[2-5]' → ['[', REF(2), '-', REF(5), ']'] 的元素列表（静态文本用 run，编号用域）。
+
+    注意：原实现按字符遍历，两位数编号（如 [10]）会把 nums 消耗两次导致 IndexError
+    （文献量 ≥10 时必现）——现改为按连续数字串整体消费一个 REF 域。
+    """
     nums = [int(n) for n in re.findall(r'\d+', text)]
     frags = []
     i = 0
-    for ch in text:
-        if ch == '[':
-            frags.append(make_text_run('[', rpr_src))
-        elif ch == ']':
-            frags.append(make_text_run(']', rpr_src))
+    j = 0
+    while j < len(text):
+        ch = text[j]
+        if ch == '[' or ch == ']':
+            frags.append(make_text_run(ch, rpr_src))
+            j += 1
         elif ch.isdigit():
+            m = re.match(r'\d+', text[j:])
             frags.append(make_ref_field(nums[i], rpr_src))
             i += 1
+            j += m.end()
         else:  # '-' 或 ','
             frags.append(make_text_run(ch, rpr_src))
+            j += 1
     return frags
 
 

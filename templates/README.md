@@ -1,37 +1,36 @@
 # 模板库（templates）
 
-> 用途：存放封面、声明页、致谢、摘要等 `.docx` 模板，生成文档时**复制模板骨架填充内容**，
-> 替代从零拼 XML —— 提升格式一致性、减少与 WPS/Word 的兼容坑。
+> 用途：存放**版式标准模板**（页面、字体、样式、三线表）与封面、声明页、致谢、摘要等 `.docx` 模板。
+> 生成文档时**复制模板骨架填充内容**（`Document(模板路径)` 后写段落/表格），替代从零拼样式——
+> 样式一次性在模板里定义对，此后每个文档自动正确，不再需要任何运行时字体/边框修补。
 
-> ⚠️ **红线**：封面、原创性声明/版权授权声明、致谢等**各校格式差异极大**，部分内容（尤其是声明页）**必须使用校内标准模板、禁止 AI 自撰**。
-> 因此本目录默认只放「说明」，**不预置臆造的通用格式**。
+## 内置版式标准模板 `standard.docx`（技能自带，开箱即用）
 
-## 建议如何使用
+由 `make_standard_template.py` 生成（可复现），已按 GB/T 7713.1-2025 与高校通行做法定义：
 
-1. 向用户索取**校内 .docx 模板**（封面/声明页/致谢/摘要）。
-2. 放入本目录（如 `cover.docx`、`statement.docx`、`ack.docx`、`abstract.docx`）。
-3. 生成时用 python-docx 打开模板、按字段填充，而非新建空文档拼格式（见 `../references/format-layout.md` §5.2 样式体系化）。
+| 项 | 定义 |
+|---|---|
+| 页面 | A4，上/下 2.54cm，左/右 3.17cm |
+| Normal | 宋体小四(12pt) + 西文 Times New Roman，1.5 倍行距，首行缩进 2 字符 |
+| Heading 1/2/3 | 黑体 三号16/四号14/小四12，一级居中且分页；rFonts **无 theme 标记**，黑体必定生效 |
+| 参考条目 | 宋体五号(10.5pt)，悬挂缩进 0.74cm |
+| 三线表（表格样式『三线表』） | 顶线/底线 1.5 磅、表头栏目线 0.75 磅，无竖线、无底纹；表头黑体五号加粗、内容宋体五号 |
 
-## 内置骨架（如需自动生成占位模板）
+使用：`doc = Document('templates/standard.docx')`，标题用 `style='Heading 1/2/3'`，
+表格 `doc.add_table(...)` 后 `tbl.style = '三线表'`，参考文献条目用 `style='参考条目'`。
 
-如用户没有校内模板，可先用如下脚本生成**占位骨架**（不写具体内容，仅供之后人工替换）：
+> ✅ 为什么做成模板而不是运行时修补：python-docx 默认模板的 Heading 自带
+> `w:eastAsiaTheme="majorEastAsia"`，theme 优先级高于显式字体——若每次用默认模板手工搭样式，
+> 必须额外清除 theme 标记（见 format-layout.md §5.2）。模板方案把这些定义一次性固化在
+> standard.docx 里，正文生成步骤零修补。
 
-```bash
-# 在项目根目录用 python-docx 生成占位封面/声明/致谢
-python - <<'PY'
-from docx import Document
-from docx.shared import Pt
-def blank(path, lines):
-    d = Document()
-    for t in lines:
-        p = d.add_paragraph(t); p.alignment = 1
-    d.save(path)
-blank("templates/cover.docx", ["（封面占位）", "论文题目：____", "作者：____ 导师：____", "日期：____"])
-blank("templates/statement.docx", ["（请插入学校标准原创性/版权授权声明页）"])
-blank("templates/ack.docx", ["致  谢", "（请按学校规范撰写致谢）"])
-print("done")
-PY
-```
+## 封面/声明/致谢（红线不变）
+
+封面、原创性声明/版权授权声明、致谢等**各校格式差异极大**，部分内容（尤其是声明页）
+**必须使用校内标准模板、禁止 AI 自撰**。请向用户索取校内 `.docx` 模板放入本目录
+（如 `cover.docx`、`statement.docx`、`ack.docx`、`abstract.docx`），生成时打开模板按字段填充。
 
 ## 与「询问」环节的关系
-- 三段式工作流 ①询问 中**必须向用户确认是否提供校内模板**；有则放入本目录复用，无则用 `format-layout.md` 的通行默认 + 交付提醒「以学校模板为准」。
+
+- 三段式工作流 ①询问 中**必须向用户确认是否提供校内模板**；有则放入本目录复用；
+  无则用内置 `standard.docx` 通行默认 + 交付提醒「以学校模板为准」。

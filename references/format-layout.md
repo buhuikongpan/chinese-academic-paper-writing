@@ -69,6 +69,23 @@
 
 ---
 
+## 二·补、摘要与关键词（GB/T 7713.1-2025 必要要素）
+
+> **是否必备随文档类型伸缩**（学位/学术论文必含；课程/实习报告依校规）。⚠️ 教训：曾默认「报告不强制」漏加摘要/关键词被用户纠正——**是否含摘要、是否要英文摘要，必须在三段式 ① 询问中逐项确认，不确定不默认省略**（见 SKILL.md 铁律「规范不确定先问」与反面教材 #10）。
+
+### 版式（通行做法）
+| 要素 | 格式 |
+|---|---|
+| 摘要标题「摘  要」 | 黑体三号16pt，居中，另起页（题名页后、目次前），**不进目录**（以校规为准） |
+| 摘要正文 | 宋体小四12pt，两端对齐，首行缩进 2 字符，一般 150～400 字 |
+| 关键词 | 「关键词：」黑体小四加粗 + 关键词宋体小四；3～5 个、分号分隔 |
+| 英文摘要（如需要） | Abstract 标题 Times New Roman 加粗居中；正文 Times New Roman 小四，Keywords 同关键词版式 |
+
+### 页码
+学位论文前置（摘要/目次）用罗马数字、正文从 1 起，以校规为准；课程/实习报告可全文连续阿拉伯数字。
+
+---
+
 ## 三、段落格式
 
 - 首行缩进 2 字符（小四 24pt ≈ 0.85cm）
@@ -214,17 +231,26 @@ if __name__ == '__main__': refresh_docx(sys.argv[1])
 
 ## 五、python-docx 通用要点
 
+> 🏗 **模板优先（推荐路径）**：版式样式不要用代码逐个重建——技能内置 `templates/standard.docx`
+> （由 `templates/make_standard_template.py` 生成，可复现），页面/标题（黑体、rFonts 无 theme 标记）/
+> 正文/参考文献/三线表样式均已按国标定义好。生成文档一律 `doc = Document(模板路径)` 后填充内容，
+> 无需任何运行时字体/边框修补。**仅当手头没有模板、必须从默认模板手工搭样式时**，才用下方的
+> set_font / 样式代码——此时注意 Heading 自带 `w:eastAsiaTheme="majorEastAsia"`，设置显式字体后
+> 必须 `strip_theme_fonts` 清除（§5.2），否则黑体被主题字体覆盖。
+
 ```python
 from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_LINE_SPACING
 from docx.shared import Pt, Cm
 # 页面
 sec = doc.sections[0]
 sec.top_margin = Cm(2.54); sec.left_margin = Cm(3.17)
-# 字体（中西文分开）
+# 字体（中西文分开）；⚠️ 必须顺带清除 rFonts 上的主题字体标记（见 strip_theme_fonts），
+# 否则 python-docx 默认模板/复制 run 自带的 w:eastAsiaTheme 会覆盖显式字体
 def set_font(run, western='Times New Roman', chinese='宋体', size=12, bold=False):
     run.font.size = Pt(size); run.bold = bold
     run.font.name = western
     run.element.rPr.rFonts.set(qn('w:eastAsia'), chinese)
+    strip_theme_fonts(run.element.rPr)
 # 上标引用：与正文同号(12pt)，仅位置为上标；括号与数字都要设上标
 run.font.superscript = True; run.font.size = Pt(12)
 # 行距
@@ -253,24 +279,50 @@ def _seq_field(p, label):
 ### 5.2 样式体系化（改一处全文变）
 ```python
 from docx.enum.style import WD_STYLE_TYPE
+
+def strip_theme_fonts(rPr):
+    """⚠️ 清除 rFonts 上的主题字体标记（asciiTheme/hAnsiTheme/eastAsiaTheme/cstheme）。
+
+    python-docx 默认模板的 Heading 样式自带 w:eastAsiaTheme="majorEastAsia"，
+    OOXML 规范中 theme 标记优先级**高于**显式 w:eastAsia —— 只 set(w:eastAsia,'黑体')
+    会被主题字体覆盖，WPS/Word 仍按「等线 Light」渲染标题（表现为黑体不生效）。
+    设置显式字体后必须调用本函数清除 theme 标记。
+    """
+    if rPr is None:
+        return
+    rf = rPr.rFonts
+    if rf is None:
+        return
+    for _a in ('w:asciiTheme', 'w:hAnsiTheme', 'w:eastAsiaTheme', 'w:cstheme'):
+        _q = qn(_a)
+        if _q in rf.attrib:
+            del rf.attrib[_q]
+
 def setup_styles(doc):
     styles = doc.styles
     from docx.shared import RGBColor
     # 标题**必须显式设黑色**：否则继承 Word 模板 Heading 的蓝/紫主题色（常见「标题变蓝」根因）。
     h1 = styles['Heading 1']; h1.font.size = Pt(16); h1.font.bold = True
     h1.font.name = 'Times New Roman'; h1.element.rPr.rFonts.set(qn('w:eastAsia'),'黑体')
+    strip_theme_fonts(h1.element.rPr)   # ← 必须：不清除则黑体被主题字体覆盖
     h1.font.color.rgb = RGBColor(0x00, 0x00, 0x00)
     h1.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    h1.paragraph_format.first_line_indent = Pt(0)   # 标题不缩进（防继承 Normal 首行缩进）
     for _lvl in ('Heading 2', 'Heading 3'):
         _h = styles[_lvl]; _h.font.name = 'Times New Roman'
         _h.element.rPr.rFonts.set(qn('w:eastAsia'), '黑体')
+        strip_theme_fonts(_h.element.rPr)   # ← 必须
         _h.font.color.rgb = RGBColor(0x00, 0x00, 0x00)
+        _h.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.LEFT   # 二三级标题顶格
+        _h.paragraph_format.first_line_indent = Pt(0)
     n = styles['Normal']; n.font.size = Pt(12); n.font.name = 'Times New Roman'
     n.element.rPr.rFonts.set(qn('w:eastAsia'),'宋体')
+    strip_theme_fonts(n.element.rPr)   # 推荐
     n.paragraph_format.first_line_indent = Pt(24); n.paragraph_format.line_spacing = 1.5
     rs = styles.add_style('参考文献', WD_STYLE_TYPE.PARAGRAPH)
     rs.font.size = Pt(10.5); rs.font.name = 'Times New Roman'
     rs.element.rPr.rFonts.set(qn('w:eastAsia'),'宋体')
+    strip_theme_fonts(rs.element.rPr)   # 推荐
     rs.paragraph_format.left_indent = Cm(0.74); rs.paragraph_format.first_line_indent = Cm(-0.74)
     return {'h1': h1, 'normal': n, 'ref': rs}
 ```
