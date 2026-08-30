@@ -1,7 +1,7 @@
 ---
 name: chinese-academic-paper-writing
-description: 中文论文/研究报告/本科毕业论文写作辅助。文献引用格式遵循 GB/T 7714-2015，文档结构参考 GB/T 7713.1-2025。内置知网联动文献工作流（cnki MCP 检索/核实/引用格式化，公开渠道兜底），选题后自动预检索近10年文献、逐条溯源核实、按首次出现顺序编号。字体字号页边距等排版参数汇总国内高校通行做法（非国标硬性规定），使用本科毕业论文模式时请以所在院校最新规范为准。内置去AI味质检，生成内容自动避开 AI 腔调。v6 重构：三段式工作流「询问→工作→复核」、模块化 references。
-version: 6.0.0
+description: 中文论文/研究报告/本科毕业论文写作辅助。文献引用格式遵循 GB/T 7714-2025，文档结构参考 GB/T 7713.1-2025。内置知网联动文献工作流（cnki MCP 检索/核实/引用格式化，公开渠道兜底），选题后自动预检索近10年文献、逐条溯源核实、按首次出现顺序编号。字体字号页边距等排版参数汇总国内高校通行做法（非国标硬性规定），使用本科毕业论文模式时请以所在院校最新规范为准。内置去AI味质检，生成内容自动避开 AI 腔调。v6 重构：三段式工作流「询问→工作→复核」、模块化 references。
+version: 6.1.0
 tags:
   - academic
   - paper
@@ -45,14 +45,20 @@ disable-model-invocation: false
 ① 询 问 （开工前置门槛：未确认完，不进入 ②）
    文档类型 / 篇幅 / 署名 / 文献需求
    ★当前环境是否 WPS？(WPS/Word/其他)
-   章节分页方式 / 是否域联动（与环境并入同一决策点）
-   → 产出参数配置 + 文献池范围 + environment 标记
+   ★引用联动需求（问环境时一并问清，见 citation-refs.md §四）：
+      域联动自动编号（改编号即全文同步）/ 点击跳转即可 / 静态即可
+        （Word 默认域联动；WPS 默认静态+跳转，用户要域联动 → 走 wps_cross_refs 域模式）
+   章节分页方式（并入同一决策点）
+   → 产出参数配置 + 文献池范围 + environment 标记 + 引用联动模式
         │
         ▼
 ② 工 作 （按文档类型分层：课程走快速路径 / 毕业论文走全流程）
    文献：知网 MCP 主路径 + 透明保险丝
         预检索 → 初筛 → 候选表交用户确认 → 写作 → 终稿核实
-   生成：版式/字体/引用/目录（先读 environment → WPS 走静态方案）
+   生成：版式/字体/引用/目录——environment=WPS：
+     默认静态+超链接跳转（wps_link_refs）；用户选域联动 → wps_cross_refs
+     （REF 域 + updateFields 打开即自动更新）+ wps_refresh_fields 宏；
+     Word → 域联动默认开 + COM 刷新（toc_refresher）
    去AI味：生成中规避（A级禁用词=0）
         │
         ▼
@@ -63,7 +69,7 @@ disable-model-invocation: false
 
 **三段式铁律**：
 - ① 未问完不进入 ②（绝不做「不同参数直接生成」）。
-- ② 生成前先读 `environment`：WPS → 静态方案（禁 REF/交叉引用/COM 刷新）；Word → 域联动默认开 + COM 刷新；其他/不确定 → 纯静态最稳。
+- ② 生成前先读 `environment` 与 ① 确认的引用联动模式：Word → 域联动默认开 + COM 刷新；WPS → 默认静态+跳转，要域联动时用 `tools/wps_cross_refs.py` 生成 OOXML REF 域 + `<w:updateFields/>`（打开即自动更新，无需 COM），手动全量刷新用 `tools/wps_refresh_fields.js` 宏；其他/不确定 → 纯静态最稳。
 - ③ 未 PASS 不交付（引用编号/去AI味/查重 全过才可，见 `references/citation-refs.md` §三、`references/ai-detector.md`、`references/plagiarism-workflow.md`）。
 
 ---
@@ -79,22 +85,22 @@ disable-model-invocation: false
 | 5 | 参考文献加空格美化 | 知网导出紧凑格式，无空格 |
 | 6 | 不先问参数直接生成 | 三段式 ① 必问，问完才动工 |
 | 7 | 编辑多文件一次改太多导致回滚 | 分块提交，验证后再继续 |
-| 8 | WPS 环境强行做交叉引用/域刷新 | 先读 environment，WPS 走静态方案 |
+| 8 | WPS 里依赖 COM（InsertCrossReference/Fields.Update）做交叉引用/域刷新 | WPS COM 兼容层无这些接口；改 python-docx 写 OOXML 域（wps_cross_refs.py + updateFields）+ JS 宏（wps_refresh_fields.js），或静态+超链接跳转 |
 | 9 | 知网 MCP 挂掉后文献链直接中断 | 显式降级 + 标 `source_degraded`，交付列「待核对项」 |
 
 ---
 
 ## 去 AI 味内置质检（自动遵循）
 
-生成内容时自动遵循 `references/humanizer-academic.md`，生成后运行 `references/ai-detector.md` 五项指标全 PASS；查重自检见 `references/plagiarism-workflow.md`。
+生成内容时自动遵循 `references/humanizer-academic.md`（生成时硬约束 §〇 + 事后质检 §四），生成后运行 `references/ai-detector.md` 五项指标全 PASS；查重自检见 `references/plagiarism-workflow.md`。
 
-**检测分档**：本科规范文风（结构严谨、连接词、段落均衡）不应被误判为 AI 味——本科模式放宽连接词/段落方差，仅保留 A 级禁用词（赋能/颠覆/综上所述等）=0、数字密度、无流水账。
+**检测分档**：本科规范文风（结构严谨、连接词、段落均衡）不应被误判为 AI 味——`ai_detector.py --mode thesis`（默认）放宽连接词/段落方差，仅保留 A 级禁用词（赋能/颠覆/综上所述等）=0、数字密度、无流水账；课程/报告快速路径用 `--mode course` 严格档。
 
 ---
 
 ## 说明：规范优先级
 
-- **引用格式** → GB/T 7714-2015（`references/citation-refs.md`）
+- **引用格式** → GB/T 7714-2025（2026-07-01 实施，取代 2015；校内模板按旧版时以校为准，差异见 `references/citation-refs.md` §5.4）
 - **文档结构** → GB/T 7713.1-2025（2026-02 实施，取代 2006）
 - **字体字号页边距** → 国内高校**通行做法**（非国标硬性规定），**务必以院校教务处最新规范为准**（`references/format-layout.md`）
 - **排版规范** → `references/format-layout.md`
@@ -102,7 +108,7 @@ disable-model-invocation: false
 - **综述写法** → `references/review-writing.md`
 - **内容方法论（选题/论证/方法/讨论）** → `references/academic-content.md`
 
-> ⚠️ 新旧标准过渡：GB/T 7713.1-2025 于 2025-08 发布、2026-02 实施；GB/T 7714-2025 于 2026-07 实施。当前毕业季多校仍沿用旧版衍生的校内规范——**以新国标为架构、以校内模板定排版细节**，结构差异需与用户确认。
+> ⚠️ 标准时效（2026-08 核实）：GB/T 7713.1-2025 于 2026-02 实施；GB/T 7714-2025 于 2026-07-01 实施并全面取代 2015——**本技能引用格式已按 7714-2025 著录**。多校校内模板仍按 2015 衍生规范制定：**以新国标为架构、以校内模板定排版细节**；与校内模板冲突时以校为准（差异点：西文作者姓氏大小写、EB 语义为网站/网页、会议录/报告/标准独立格式、术语改名等，见 citation-refs.md §5.4）。
 
 ---
 
@@ -140,7 +146,7 @@ disable-model-invocation: false
 **引用/文献**（详 `references/citation-refs.md`）：
 - [ ] 引用是否按首次出现顺序编号、无跳号/无幽灵/无凑数？
 - [ ] 全文是否每处引用都做上标（含 bullet/表格脚注）？
-- [ ] 参考文献是否知网紧凑格式、无自创「（待核）」、电子资源含 (更新日期)[引用日期]+网址？
+- [ ] 参考文献是否知网紧凑格式、无自创「（待核）」、电子资源含 (创建/发布或修改日期)[引用日期]+网址（依需含永久标识符）？
 - [ ] 每条文献都核实过、有溯源凭证、文献池经用户确认锁定？
 
 **版式**（详 `references/format-layout.md`）：

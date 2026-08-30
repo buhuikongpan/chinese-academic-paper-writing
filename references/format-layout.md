@@ -151,13 +151,15 @@ def add_toc(doc):
     instr = OxmlElement('w:instrText'); instr.set(qn('xml:space'), 'preserve')
     instr.text = 'TOC \\o "1-3" \\h \\z \\u'; run._r.append(instr)
     fld_s = OxmlElement('w:fldChar'); fld_s.set(qn('w:fldCharType'), 'separate'); run._r.append(fld_s)
-    run2 = paragraph.add_run('（在 Word/WPS 中按 Ctrl+A → F9 更新目录）')
+    # 占位文本 = 刷新指令（自我说明设计）：自动更新成功则被真实目录替换、用户看不到；
+    # 自动更新失败（WPS 常静默）则用户一打开就看到此指令，照做即可。
+    run2 = paragraph.add_run('（目录未刷新：请全选按 Ctrl+A 再按 F9，或运行 wps_refresh_fields.js 刷新）')
     run2.font.size = Pt(10.5); run2.font.color.rgb = RGBColor(0x99,0x99,0x99)
     fld_e = OxmlElement('w:fldChar'); fld_e.set(qn('w:fldCharType'), 'end')
     paragraph.runs[-1]._r.append(fld_e)
 ```
 
-**自动刷新页码**（探测 Word → WPS；均无则提示手动）。WPS 兼容层不支持 `InsertCrossReference`（交叉引用编号项）与 REF `\n\r\w`，这一点是 WPS 能力边界，**目标环境是 WPS 时不要依赖交叉引用**。
+**自动刷新页码**（探测 Word → WPS；均无则提示手动）。WPS **COM 兼容层**不支持 `InsertCrossReference` 与 `Fields.Update`（编程接口缺失），但 OOXML 书签+REF 域文件 WPS **能正常显示、可「Ctrl+A→F9」或右键「更新域」刷新**——WPS 环境的域联动用 `tools/wps_cross_refs.py` 生成（自动写入 `<w:updateFields/>`，打开即提示更新），手动一键全量刷新用 `tools/wps_refresh_fields.js`（WPS JS 宏）/VBA，替代 COM。
 
 ```python
 # refresh_toc.py
