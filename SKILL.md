@@ -110,6 +110,7 @@ disable-model-invocation: false
 | 8 | WPS 里依赖 COM（InsertCrossReference/Fields.Update）做交叉引用/域刷新 | WPS COM 兼容层无这些接口；改 python-docx 写 OOXML 域（wps_cross_refs.py + updateFields）+ JS 宏（wps_refresh_fields.js），或静态+超链接跳转 |
 | 9 | 知网 MCP 挂掉后文献链直接中断 | 显式降级 + 标 `source_degraded`，交付列「待核对项」 |
 | 10 | 要素规范不确定时自行拍板（曾默认「报告不强制」漏掉摘要/关键词） | 拉入 ① 询问清单逐项确认，未确认不生成；拿不准宁问勿猜 |
+| 11 | 文本/markdown 解析表题用 `startswith('表')` 判断，「表面完整性…」等以「表」开头的正文段被误判为表题，套居中黑体加粗五号、并绕过引用上标处理 | 表题识别用「表+序号+空格」前缀（`^表\d+[ 　]`）；正文段一律走普通段落路径（含上标引用解析）；三线表单元格段落显式清除 Normal 首行缩进（`first_line_indent=0`）防内容悬挂。通用生成器见 `tools/md_to_docx.py`（已内嵌修复） |
 
 ---
 
