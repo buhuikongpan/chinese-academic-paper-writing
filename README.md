@@ -130,6 +130,8 @@ Agent 加载后**优先自检**：能列出 `mcp__cnki__*` 工具 → 走知网�
 
 ## 开发 / 贡献
 
+> 🛠 想在代码层面迭代这套系统？先读 **[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)**——架构图、模块定位表、迭代流程、数据一致性陷阱全覆盖，读完就知道该改哪个文件、怎么验证不翻车。
+
 - 技能格式：dsh skill（frontmatter：`name / description / version / tags / related_skills`）
 - 版本号在 `SKILL.md` frontmatter 的 `version` 字段，与 git tag / Release 对齐
 - 改动后建议用 dsh 桌面应用实际加载验证
