@@ -6,7 +6,7 @@
 
 中文 Agent 学术写作的「一条龙包工头」：文献引用按 **GB/T 7714-2025**，文档结构参考 **GB/T 7713.1-2025**，内置知网联动文献工作流（cnki MCP 检索 / 核实 / 格式化，公开渠道兜底）和去 AI 味质检，外加**三段式工作流**强制管理全套流程。
 
-> 本仓库是 dsh（DeepSeek Harness）的 skill 定义（`SKILL.md` + `references/` + `tools/` + `config/` + `templates/`）。装到 `~/.dsh/skills/chinese-academic-paper-writing/` 即可用。
+> 本仓库是一份 Agent 技能定义（`SKILL.md` + `references/` + `tools/` + `templates/`）。装到宿主的 skills 目录即可用——pi：`~/.pi/agent/skills/`，dsh：`~/.dsh/skills/`。
 
 ## ✨ 它到底能干点啥（装逼版）
 
@@ -17,7 +17,7 @@
 - 🧹 **去 AI 味双档**：A 档「人味自然」（本科论文/报告推荐）配 B 档「官方正式」（期刊体/官方口径）。连接词、句首重复、段落方差、禁用词逐项量化，内置 `ai_detector.py` 五指标评分，绝不留一股 ChatGPT 味儿。
 - 📚 **参考文献双排版方案**：① 知网导出样式 + SEQ 域联动自动编号（增删条目 F9 自动重排）；② WPS 自动编号（悬挂区编号、续行与作者严格对齐）。
 - 🔗 **引用全联动**：正文引用 Ctrl+单击就能跳到文末对应文献（REF 域带 `\h`，Word / WPS 通用）。
-- 📄 **模板开箱即用**：`templates/standard.docx` 按 GB/T 7713.1-2025 做好页面、字体、三线表、参考条目样式，复制骨架填充即可，零运行时修补。
+- 📄 **两条排版路径**：默认走 **Word 默认版式**（不覆盖任何字体字号）；有校发模板就 `--template <校模板.docx>`，技能只套内容层样式、不碰你学校的版式；想开箱即用可 `--template standard` 套技能自带的 `templates/standard.docx`（三线表、黑体标题、A4 页边距）。
 - 🛡️ **诚信红线焊死**：参考文献绝不编造、数据绝不编造；声明页强制用校内模板、禁止 AI 自撰 —— 因为抽检每年咬 2% 的人。
 
 ## 📁 仓库架构
@@ -27,8 +27,8 @@ chinese-academic-paper-writing/
 ├── SKILL.md                  # 技能主文件（触发、自检、三段式工作流、铁律、红线）
 ├── references/               # 方法论模块（按主题拆分，见下表）
 ├── tools/                    # 可执行工具脚本
-├── config/                   # 版式参数（layout.yaml）
-├── templates/                # 版式标准模板（standard.docx 等）
+├── templates/                # 版式模板（standard.docx + 生成脚本）
+├── docs/                     # DEVELOPMENT.md（改代码前必读）
 └── LICENSE                   # MIT
 ```
 
@@ -36,12 +36,14 @@ chinese-academic-paper-writing/
 
 | 文件 | 管什么 |
 |---|---|
-| `academic-content.md` | ★ 内容方法论：选题 / 论证 / 方法 / 讨论 |
-| `format-layout.md` | 版式、字体字号、段落、目录、python-docx 要点、工程类规范 |
+| `office-env.md` | environment 唯一来源：Word/WPS/未知 × 联动/静态 → 生成路径与刷新方式 |
+| `gotchas.md` | 反面教材库（交付前、改工具前必读） |
+| `academic-content.md` | 内容方法论：选题 / 论证 / 方法 / 讨论 |
+| `format-layout.md` | 表格字体、图题表题位置、目录与页码刷新、python-docx 要点 |
 | `citation-refs.md` | 引用标注、参考文献格式、诚信红线、终稿校验 |
 | `cnki-workflow.md` | 知网联动文献工作流、MCP 部署与故障、透明保险丝 |
 | `review-writing.md` | 综述写作方法论 |
-| `humanizer-academic.md` | 去 AI 味规则与改写方向 |
+| `humanizer-academic.md` | 去 AI 味：A/B 档阈值（唯一来源）、分级禁用词、改写方向 |
 | `ai-detector.md` | AI 味量化评分脚本说明 |
 | `plagiarism-workflow.md` | 查重全周期工作流 |
 | `engineering-formula-format.md` | 机械类公式 / 公差格式 |
@@ -54,7 +56,7 @@ chinese-academic-paper-writing/
 | `ref_numberizer.py` | 占位引用法 → 顺序编号自动分配（终结 [1,2,5,4,3] 惨案） |
 | `ai_detector.py` | AI 味量化评分（`--mode thesis` / `--mode course` 两档） |
 | `check_docx.py` | 终稿校验：引用编号 / 版本 / 结构 |
-| `md_to_docx.py` | 通用 markdown → docx 生成器 |
+| `md_to_docx.py` | 通用 markdown → docx 生成器（`--template word\|standard\|<校模板>`） |
 | `toc_refresher.py` | 目录 / 域自动刷新（Word COM） |
 | `wps_cross_refs.py` | WPS/Word 通用：书签 + REF 域交叉引用联动 |
 | `wps_link_refs.py` | 参考文献书签 + 超链接跳转 |
@@ -93,7 +95,9 @@ Agent 加载后**优先自检**：能列出 `mcp__cnki__*` 工具 → 走知网�
 
 - **引用格式** → GB/T 7714-2025（2026-07-01 实施，取代 2015）
 - **文档结构** → GB/T 7713.1-2025（2026-02 实施，取代 2006）
-- **字体字号页边距** → 国内高校**通行做法**（非国标硬性规定），**以院校教务处最新规范为准**
+- **版式** → **不设通行值**：有校发模板用校发模板，没有用 Word 默认。仅两条硬要求：表格字体（表头黑体五号 / 内容宋体五号 / 西文 Times New Roman）、图题在图下表题在表上
+
+优先级：**学校模板 > 国标明文 > Word 默认**。
 
 > ⚠️ 技能已按 7714-2025 著录；校内模板按旧版衍生时以校为准。
 
@@ -109,7 +113,7 @@ Agent 加载后**优先自检**：能列出 `mcp__cnki__*` 工具 → 走知网�
 内置占位引用法 + `ref_numberizer.py` 自动分配，交稿前 `check_docx.py` 兜底，乱序根本出不了厂。
 
 **Q: 各校排版不一样？**
-技能汇聚高校通行做法（非国标硬性规定）；本科毕业论文模式以你院校最新规范为准，交付时提醒。
+技能不猜版式：默认给 Word 默认版式，你给校发模板就按校模板生成（`--template <路径>`）。它只坚持两条内容层硬要求——表格字体、图题表题位置。
 
 **Q: 已知坑？**
 - `sort="被引"` 在当前知网前端可能不生效 → 改 `sort="综合"` 或逐条 `get_paper_detail`
@@ -117,16 +121,9 @@ Agent 加载后**优先自检**：能列出 `mcp__cnki__*` 工具 → 走知网�
 
 ## 反面教材（踩过的坑，绝不复犯）
 
-| 坑 | 正确做法 |
-|---|---|
-| 手估目录页码 | TOC 域 + COM 刷新真实页码 |
-| 正文引用乱序 [1,2,5,4,3] | 占位引用法 / `ref_numberizer.py` |
-| 文献加「（卷期页码待核）」 | 知网 `[J/OL]` 标准著录，禁自创标注 |
-| 用制表位硬对齐 [1]/[10] | 悬挂缩进 0.74cm，编号顶格（起点不同正常） |
-| 文献加空格美化 | 知网导出紧凑格式，无空格 |
-| WPS 依赖 COM 交叉引用 | 改 python-docx 写 OOXML 域 + JS 宏，或静态+超链接 |
-| 表题用 `startswith('表')` 误判 | 用「表+序号+空格」前缀 `^表\d+[ 　]`，正文段走普通段落路径 |
-| 规范不确定自己拍板 | 拉入 ① 询问逐项确认，未确认不生成 |
+全部 11 条坑与正确做法见 **[references/gotchas.md](references/gotchas.md)**——交付前扫一遍，改 `tools/` 前必读。
+
+（单一来源，此处不再复制表格：同一张表写两处，改一处忘一处就是下一个坑。）
 
 ## 开发 / 贡献
 
@@ -138,7 +135,7 @@ Agent 加载后**优先自检**：能列出 `mcp__cnki__*` 工具 → 走知网�
 
 ## ⚠️ 安装提示（防呆）
 
-**安装只复制技能本体**：`SKILL.md` + 它实际引用的 `references/`、`tools/`、`config/`、`templates/`。
+**安装只复制技能本体**：`SKILL.md` + 它实际引用的 `references/`、`tools/`、`templates/`。
 **不要把整个仓库解压进技能目录**——多余的 `.md` 会被 agent 加载扫进上下文，污染指令、浪费 token。
 
 ## License

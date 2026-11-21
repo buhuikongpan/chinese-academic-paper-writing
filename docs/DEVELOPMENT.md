@@ -4,15 +4,15 @@
 > **① 这套技能怎么运转？② 想改某个能力该动哪些文件？③ 改动后怎么验证不破坏仓库？**
 >
 > 对「用户视角」的介绍（这是什么、怎么装）见根目录 [README.md](../README.md)。本文件只谈工程内幕。
-> 当前技能版本：**v6.x**（三段式工作流架构）。迭代时先读 [SKILL.md](../SKILL.md) 的 frontmatter `version`，与本仓库 tag 对齐。
+> 当前技能版本：**v7.x**（三段式工作流 + 单一来源架构）。迭代时先读 [SKILL.md](../SKILL.md) 的 frontmatter `version`，与本仓库 tag 对齐。
 
 ---
 
 ## 1. 一句话定位
 
-这是一个 **DeepSeek Harness (dsh) 的 Agent 技能包**：给写中文论文/研究报告/本科毕业论文的 AI Agent 提供一套「要被强制执行」的规范——**文献引用按 GB/T 7714-2025、结构按 GB/T 7713.1-2025、去 AI 味、排版按国内高校通行做法**，并用「三段式工作流」把「询问→工作→复核」钉死成流程红线。
+这是一个**Agent 技能包**（pi / dsh 通用）：给写中文论文/研究报告/本科毕业论文的 AI Agent 提供一套「要被强制执行」的规范——**文献引用按 GB/T 7714-2025、结构按 GB/T 7713.1-2025、去 AI 味、版式不设通行值（校发模板或 Word 默认）**，并用「三段式工作流」把「询问→工作→复核」钉死成流程红线。
 
-关键心智模型：**它不是一段写作提示词，而是一套「规范 + 可执行工具 + 模板」的工程系统**。规范写成 `.md`（references/），可执行逻辑写成 `.py/.js`（tools/），版式沉淀成 `.docx` 模板和 `yaml` 参数（templates/ + config/）。
+关键心智模型：**它不是一段写作提示词，而是一套「规范 + 可执行工具 + 模板」的工程系统**。规范写成 `.md`（references/），可执行逻辑写成 `.py/.js`（tools/），版式沉淀成 `.docx` 模板（templates/）。
 
 ---
 
@@ -20,26 +20,25 @@
 
 ```
 chinese-academic-paper-writing/
-├── SKILL.md            【入口·指挥中心】触发条件、三步工作流强制、铁律、红线、文档导航
-├── config/layout.yaml  【版式参数中心】唯一一套字体/字号/边距/行距取值，按文档类型取
+├── SKILL.md            【入口·指挥中心】自检、三段式强制、三条铁律、优先表、交付清单、导航
 ├── templates/
-│   ├── standard.docx   【版式标准模板】页面+字体+三线表+参考条目样式，开箱即用
+│   ├── standard.docx   【可选开箱版式】页面+字体+三线表+参考条目样式（`--template standard`）
 │   ├── make_standard_template.py   生成 standard.docx（可复现）
 │   ├── make_format_sample.py       出格式样本
 │   └── audit_template.py           版式/规范审计
 ├── references/         【规范与方法论 .md】按主题拆分，见 §4
 ├── tools/              【可执行脚本】见 §5
-├── pool.json           【文献池清单】预检索候选表（外部使用）
 ├── README.md           【用户视角简介】（营销版）
 └── docs/DEVELOPMENT.md 【本文档】
 ```
 
-> 🔑 **改版式的唯一入口是 `config/layout.yaml`，不是 references/format-layout.md。**
-> `format-layout.md` 是给人读的规范文档，`layout.yaml` 才是机器读取、供生成模块消费的数据。两者改了都要同步，否则文档与实现错位。
+> 🔑 **版式不设通行值。** 没有 `config/layout.yaml` 这样的参数中心（v7 已删）：
+> 版式优先级是 **校发模板 > 国标明文 > Word 默认**，硬要求只有两条——**表格字体**（表头黑体五号 / 内容宋体五号 / 西文 TNR）与**图题表题位置**（表题在表上、图题在图下），写在 `references/format-layout.md`。
+> 想给一个「开箱即用」的版式 → 改 `templates/make_standard_template.py` 并重新生成 `standard.docx`；不要手改 .docx。
 
 ---
 
-## 3. 核心运行机制：三段式工作流（v6 的灵魂）
+## 3. 核心运行机制：三段式工作流（v7 的灵魂）
 
 这套系统的一切围绕一个**三阶段流水线**组织，且在流程里嵌了「必须在询问确认后才能继续」的硬门槛：
 
@@ -80,8 +79,10 @@ chinese-academic-paper-writing/
 
 | 文件 | 管辖 | 关键章节（定位用） | 每次改这想清楚 |
 |---|---|---|---|
+| `office-env.md` | environment 唯一来源（Word/WPS/未知 × 联动/静态） | §二 矩阵、§三 只读探测、§四 刷新排错 | 所有「用什么软件→走哪条路」的答案只在这里 |
+| `gotchas.md` | 反面教材库（11 条坑） | 坑表、维护两条 | 交付前扫一遍；改 tools/ 前必读 |
 | `academic-content.md` | 内容层方法论（选题/论证/方法/讨论） | §二 引言漏斗、§三 论证结构 | 支撑抽检「选题意义/逻辑构建/专业能力」 |
-| `format-layout.md` | 版式/字体/段落/目录/python-docx 要点 | §四目录、§五 python-docx、§5.2 样式体系化 | ⚠️ 数据取值以 **config/layout.yaml** 为准；本文件要同步 |
+| `format-layout.md` | 版式硬要求：表格字体、图题表题位置、目录页码刷新 | §一 表格、§二 图题表题、§三 目录页码、§四 其余规范在哪 | 只有两条硬要求是「必须」；其余一律让位于校模板 |
 | `citation-refs.md` | 引用标注/参考文献格式/诚信红线 | §一标注、§四域联动、§五 GB/T 7714-2025、§5.3 两种排版 | CNKI 导出 vs WPS 自动编号二选一的接口在此 |
 | `cnki-workflow.md` | 知网 MCP 工作流/部署/降级 | §0 配置、§2 预检索、§5 核实协议、附录2校验脚本 | MCP 是这个系统最脆的一环，改它务必读「透明保险丝」 |
 | `review-writing.md` | 综述写法 | §二述+评、§三引用密度 | 与 citation-refs 编号协作 |
@@ -92,8 +93,8 @@ chinese-academic-paper-writing/
 | `gbt-7713-2-appendix-b.md` | GB/T 7713.2 附录B字体字号 | 表B.1 | 公开发表期刊论文用 |
 
 > ⚠️ **数据一致性陷阱（踩过的坑）**：
-> - `humanizer-academic.md §2.6` 的禁用词表 / 空泛句式阈，和 `tools/ai_detector.py` 的 `A_BAD`、`B_BAD_CTX`、`CONNECTORS`、`THRESHOLDS` 必须**两处同步**——改了词表不改脚本，评分会失效；改了脚本不改文档，维护者会困惑。
-> - `format-layout.md` 的字体字号表 / `config/layout.yaml` 也要同步（见 §2 提示）。
+> - `humanizer-academic.md §0.0` 的档位阈值与 `tools/ai_detector.py` 的 `A_BAD`/`B_BAD_CTX`/`CONNECTORS`/`THRESHOLDS` 必须**两处同步**——改了词表不改脚本，评分会失效；改了脚本不改文档，维护者会困惑。
+> - 版式数值没有第二处：`format-layout.md` 是唯一来源，`templates/standard.docx` 由脚本生成。想改版式 → 改脚本重生成，**不要**在文档里补一份「参数表」——那正是 v7 删掉 `layout.yaml` 的原因。
 
 ---
 
@@ -101,7 +102,7 @@ chinese-academic-paper-writing/
 
 | 脚本 | 一句话作用 | 用法 | 依赖 |
 |---|---|---|---|
-| `md_to_docx.py` | **通用 markdown→docx 生成器**（核心入口），读约定文本产出合规 docx | `python md_to_docx.py <content.md> [out.docx]` | python-docx |
+| `md_to_docx.py` | **通用 markdown→docx 生成器**（核心入口），读约定文本产出 docx | `python md_to_docx.py <content.md> [out.docx] [--template word\|standard\|<校模板>]` | python-docx |
 | `ref_numberizer.py` | 占位引用法→顺序编号自动分配 | `python ref_numberizer.py 正文.docx 文献池.txt -o out.docx` | python-docx |
 | `ai_detector.py` | AI 味五项指标评分 | `python ai_detector.py <d> [--mode thesis\|course]` | python-docx |
 | `check_docx.py` | 终稿校验：编号递增/幽灵引用/凑数/上标 | `python check_docx.py <docx>` | python-docx |
@@ -110,7 +111,7 @@ chinese-academic-paper-writing/
 | `wps_link_refs.py` | 参考文献书签+超链接跳转（备选，蓝色可点样式） | `python wps_link_refs.py 论文.docx [-o out] [--keep-color]` | python-docx |
 | `wps_refresh_fields.js` | WPS 一键全量域刷新宏 | WPS 宏执行 | WPS |
 
-> 🔑 **核心生成链路**：`md_to_docx.py`（markdown → 合规 docx，走 templates/standard.docx）
+> 🔑 **核心生成链路**：`md_to_docx.py`（markdown → docx；默认 Word 默认版式，`--template standard` 用 `templates/standard.docx`，`--template <路径>` 用校模板）
 > → 可选 `ref_numberizer.py`（编号）→ 可选 `wps_cross_refs.py`（域联动）/ `wps_link_refs.py`（超链接）
 > → **必跑** `check_docx.py` + `ai_detector.py` 才交付。
 >
@@ -118,25 +119,26 @@ chinese-academic-paper-writing/
 
 ---
 
-## 6. 模板与配置
+## 6. 模板：三条版式路径（md_to_docx.py --template）
 
-### 6.1 config/layout.yaml（版式参数中心）
+| 取值 | 起手文档 | 字体字号 | 表格样式 | 适用 |
+|---|---|---|---|---|
+| `word`（默认） | python-docx 空白模板 | **不写**（用 Word 默认） | `Table Grid` | 没校模板时；交付物能直接被学校模板套用 |
+| `standard` | `templates/standard.docx` | 显式写（技能自带版式） | `三线表` | 想开箱即用 |
+| `<路径.docx>` | 用户校模板 | **不写**（不覆盖学校版式） | 探测 `三线表`，缺则回退 | 有校发模板时一律走这条 |
 
-三套预设，按文档类型取：
-- `course`: 课程设计/开发报告（字体偏大便于阅卷）
-- `undergrad`: 本科毕业论文（各校差异大，以校内模板为准）
-- `gbt77132`: GB/T 7713.2 附录B（公开发表期刊论文用）
-- `citation`: 引用上标/悬挂缩进参数
+三条路径共同的不变量（**不随 template 变**）：表格字体（表头黑体五号 / 内容宋体 / 西文 TNR）、表题在表上居中、TOC 域 + `updateFields`、封面节无页码且正文从 1 起、参考文献自动编号 `[%1]` + 悬挂 0.74cm。
 
-每个条目形如 `h1: {zh: 黑体, en: Times New Roman, size: 16, align: center, bold: true}`——中西文分开、字号、对齐、加粗一体定义。
+实现要点：`FONT_OVERRIDE`（False 时不写字体字号，只保留加粗）+ `TABLE_STYLE`；表格单元格永远 `force=True` 写字号——**表格字体是硬要求**；`resolve_template()` 返回 `(doc, mode, FONT_OVERRIDE, TABLE_STYLE)`。校模板缺 `Heading 1/2/3` 时 `add_heading()` 退化为手动加粗段落并 stderr 提示（不崩）。
 
-### 6.2 templates/standard.docx（版式标准模板）
+### 6.1 templates/standard.docx（可选开箱版式）
 
-由 `make_standard_template.py` 生成（**可复现**），按 GB/T 7713.1-2025 与高校通行做法定义：A4 页面、Normal（宋体小四+TNR、1.5 倍行距、首行缩进 2 字符）、Heading 1/2/3（黑体、一级居中分页）、参考条目（宋体五号、悬挂 0.74cm）、三线表样式。
+由 `make_standard_template.py` 生成（**可复现**），定义：A4 页面、Normal（宋体小四+TNR、1.5 倍行距、首行缩进 2 字符）、Heading 1/2/3（黑体、一级居中分页）、参考条目（宋体五号、悬挂 0.74cm）、三线表样式。
 
-> 🏗 **模板为什么优于运行时修补**（设计决策）：python-docx 默认模板的 Heading 自带 `w:eastAsiaTheme="majorEastAsia"`，theme 优先级**高于**显式字体——每次手工搭样式都要额外清 theme 标记。把样式固化进 standard.docx，生成步骤零修补。见 `format-layout.md §5.2` 的 `strip_theme_fonts`。
+> 🏗 **模板为什么优于运行时修补**（设计决策）：python-docx 默认模板的 Heading 自带 `w:eastAsiaTheme="majorEastAsia"`，theme 优先级**高于**显式字体——每次手工搭样式都要额外清 theme 标记。把样式固化进 standard.docx，生成步骤零修补。见 `format-layout.md` 的 `strip_theme_fonts`。
 >
-> 想调版式数值 → 改 `config/layout.yaml`；想改标准模板结构 → 改 `make_standard_template.py` 后**重新生成** `standard.docx`（不要手改 .docx）。
+> 想改标准模板结构 → 改 `make_standard_template.py` 后**重新生成** `standard.docx`（不要手改 .docx）。
+> 想让校模板成为默认 —— 不要硬编码；把它作为 `--template <路径>` 传入。
 
 ---
 
@@ -148,26 +150,17 @@ chinese-academic-paper-writing/
 |---|---|---|
 | GB/T 7714-2025 | 2026-07-01 实施，全面取代 2015 | citation-refs.md §5.4 列了全部差异 |
 | GB/T 7713.1-2025 | 2026-02 实施，取代 2006 | SKILL.md / format-layout.md |
-| 字体字号页边距 | **非国标硬性**，国内高校**通行做法** | format-layout.md / layout.yaml |
+| 字体字号页边距 | **不设通行值**：校发模板 > 国标明文 > Word 默认 | format-layout.md |
 
-**优先级原则：GB/T 标准 > 用户校内模板 > 仓库通行值。** 凡遇校内差异，以用户提供的学校规范为准。
+**优先级原则：学校模板 > 国标明文 > Word 默认。** 只两条硬要求（表格字体、图题表题位置）不随校模板让位。
 
 ---
 
 ## 8. 已知红线与反面教材（改动前必读，避免重复踩坑）
 
-每一条都对应一次真实翻车。完整见 `SKILL.md`「反面教材库」与 `humanizer-academic.md`。
+**唯一来源是 [`references/gotchas.md`](../references/gotchas.md)**（11 条坑 + 每条的正确做法）。本文件不再复制坑表：同一张表存两份，改一份忘另一份，就是下一个坑。
 
-| # | 坑 | 避免 |
-|---|---|---|
-| 1 | 手估目录页码 | 用 TOC 域 + COM 刷新真实页码 |
-| 2 | 正文引用乱序 [1,2,5,4,3] | `ref_numberizer.py` 占位引用法 |
-| 3 | 文献加「（卷期页码待核）」 | 知网 `[J/OL]` 标准著录，禁自创 |
-| 5 | 参考文献加空格美化 | 知网导出紧凑格式 |
-| 6 | 不先问直接生成 | 三段式①必问 |
-| 8 | WPS 依赖 COM 交叉引用 | 改 python-docx 写 OOXML 域 + JS 宏，或静态 |
-| 9 | 知网 MCP 挂断文献链 | 显式降级 + 标 source_degraded |
-| 11 | 表题用 `startswith('表')` 误判 | 用 `^表\d+[ 　]` 前缀；`md_to_docx.py` 已内嵌修复 |
+高频三条：手估目录页码（要 TOC 域 + 刷新）、正文引用乱序（要占位引用法 / `ref_numberizer.py`）、表题用 `startswith('表')` 误判（要 `^表\d+[ 　]`，`md_to_docx.py` 已内嵌修复）。
 
 ---
 
@@ -176,8 +169,8 @@ chinese-academic-paper-writing/
 改动这套系统最危险的是「规范文档 ↔ 脚本/参数」**两处不同步**。每次迭代按这个 checklist 走：
 
 1. **定位归属**：这个改动属于内容层 / 版式 / 引用 / 去AI味 / 文献 / 综述 哪一类 → 查 §4 表格对到文件。
-2. **如果是数据取值**：改 `config/layout.yaml`，同步 `format-layout.md` 对应表。
-3. **如果是词表/阈值**：改 `humanizer-academic.md §2.6`，同步 `tools/ai_detector.py` 的常量。
+2. **如果是版式**：改 `references/format-layout.md`（唯一来源）；标准模板结构改 `templates/make_standard_template.py` 并重生成。**不要**新开一个参数文件。
+3. **如果是词表/阈值**：改 `humanizer-academic.md §0.0`，同步 `tools/ai_detector.py` 的常量。
 4. **如果是生成能力**：改 `tools/md_to_docx.py`；新增场景先看它现有约定是否覆盖。
 5. **自检**：
    - `python tools/check_docx.py 样.docx`
@@ -186,9 +179,24 @@ chinese-academic-paper-writing/
 6. **版本与发布**：SKILL.md frontmatter `version`（patch/minor/major per semver）→ git tag 同名 → gh release。
 
 ### 版本号规则
-- 修复 bug / 文档 → **patch**（v6.6.0 → v6.6.1）
-- 新功能 / 新规范 → **minor**（v6.6.0 → v6.7.0）
+- 修复 bug / 文档 → **patch**（v7.0.0 → v7.0.1）
+- 新功能 / 新规范 → **minor**（v7.0.0 → v7.1.0）
 - 破坏性架构重构 → **major**（v6 → v7）
+
+### 9.1 单一来源清单（本仓库的铁律）
+
+每个概念**只能有一个家**。改之前先确认它归哪：
+
+| 概念 | 唯一来源 | 其他文件怎么提 |
+|---|---|---|
+| environment（Word/WPS × 联动/静态） | `references/office-env.md` | 只放一个指针，不写矩阵格 |
+| 反面教材（11 条坑） | `references/gotchas.md` | SKILL.md / README / 本文只指向它 |
+| 去 AI 味 A/B 档阈值 | `humanizer-academic.md §0.0` | `ai-detector.md` 与 `ai_detector.py` 引用同一套值 |
+| 版式硬要求（表格字体、图题表题） | `references/format-layout.md` | 开箱版式固定在 `standard.docx`（脚本生成） |
+| 引用联动（REF 域/编号） | `references/citation-refs.md` §四 | SKILL.md 只列选项 |
+| 三段式流程 | `SKILL.md` 正文 | 本文 §3 只做复述与工程注解 |
+
+新写一段话之前先问：这句话在哪一个文件里已经有一个「家」？有 → 改成指针。
 
 ---
 

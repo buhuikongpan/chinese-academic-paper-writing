@@ -26,3 +26,7 @@ dist/
 # Python 编译缓存
 __pycache__/
 *.pyc
+
+# 会话状态（文献池等，写到项目工作目录，不进技能包）
+pool.json
+data/

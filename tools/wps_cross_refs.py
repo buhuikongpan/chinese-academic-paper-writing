@@ -27,6 +27,13 @@
 不影响编号递增/幽灵引用/上标抽查结果。
 """
 import re
+
+# Windows 控制台默认 GBK：emoji（✅❌⚠）会 UnicodeEncodeError → 降级为 '?'，不让评分脚本崩在打印上
+for _s in (sys.stdout, sys.stderr):
+    try:
+        _s.reconfigure(errors='replace')
+    except Exception:
+        pass
 import sys
 import copy
 import argparse

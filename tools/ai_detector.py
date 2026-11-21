@@ -13,6 +13,13 @@ import re
 import sys
 import argparse
 
+# Windows 控制台默认 GBK：emoji（✅❌⚠）会 UnicodeEncodeError → 降级为 '?'，不让评分脚本崩在打印上
+for _s in (sys.stdout, sys.stderr):
+    try:
+        _s.reconfigure(errors='replace')
+    except Exception:
+        pass
+
 # ---- 词表（与 humanizer-academic.md §2.6 同步） ----
 A_BAD = ['赋能', '颠覆', '革命性', '里程碑', '深刻', '深远', '综上所述', '总而言之',
          '众所周知', '值得一提的是', '具有重要意义', '具有重要的理论意义']

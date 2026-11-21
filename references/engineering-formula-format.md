@@ -111,26 +111,13 @@ r1 = para.add_run('F')     # normal
 r2 = para.add_run('c')     # subscript=True
 ```
 
-## 五、字体规范
+## 五、字体
 
-| 内容 | 西文字体 | 中文字体 |
-|------|---------|---------|
-| 正文 | Times New Roman | 宋体 |
-| 章标题 | 黑体 | 黑体 |
-| 节标题 | 黑体 | 黑体 |
-| 公式变量 | Times New Roman | 宋体 |
-| 数字/单位 | Times New Roman | — |
-| 参考文献 | Times New Roman | 宋体五号 |
-
-设置方式：
-```python
-run.font.name = 'Times New Roman'
-run.element.rPr.rFonts.set(qn('w:eastAsia'), '宋体')
-```
+> 字体与字号属于版式，已移出版式硬约束：标题/正文/表格的字体按 Word 默认或校发模板执行；
+> 唯一保留的硬要求是**表格字体**（表头黑体五号、内容宋体五号），见 `format-layout.md`。
 
 ## 六、与国标的优先级
 
-用户自定义排版与 GB 标准冲突时，**以国标为准**。例如：
-- 表头应黑体，即使用户设了宋体 → 改为黑体
+**内容**规范优先于排版偏好（版式本身按 Word 默认或校发模板，见 `format-layout.md`）：
 - 公式列式应带完整表达式，即使用户只写了数字 → 补充完整
 - 变量定义应逐行列出，即使用户合并成一段 → 拆开
