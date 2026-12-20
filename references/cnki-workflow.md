@@ -61,7 +61,11 @@ async def main():
             print([t.name for t in (await s.list_tools()).tools])
 asyncio.run(main())
 ```
-> 实测：Python311 下 cnki_mcp 能 initialize 并列出 7 个工具（search_cnki/get_paper_detail/find_best_match/export_gbt7714/format_citation/browse_journals/export_papers）。
+> 实测：Python311 下 cnki_mcp 能 initialize 并列出 11 个工具（search_cnki / get_paper_detail / find_best_match / export_gbt7714 / format_citation / browse_journals / export_papers / download_paper / download_papers / read_pdf_meta / check_cnki_login）。
+
+> ⚠️ **升级即丢**：`export_gbt7714` 与全文下载工具均为本地补丁，直接改在 `site-packages/cnki_mcp/`。
+> `pip install -U cnki-mcp-server` 会全部覆盖。备份与重打步骤见
+> `tools/cnki_mcp_patches/README.md`；升级后必须重打并重新验证工具数。
 
 > ⚠️ 本轮已知坑：环境中若有 Python311 + Python312 双解释器，`python` 可能解析到 312 而所有包装在 311——先统一到包最全的 311（或让 mcp.json 用 311 绝对路径），再验证。
 
@@ -185,6 +189,139 @@ asyncio.run(main())
 - ⚠️ **严禁自创括号标注**：不在正文/参考文献中出现「（卷期页码待核）」「（网络首发）」等——GB/T 7714 无此著录要素（见 SKILL 反面教材 #3）。
 - 首发日期与正式出版年份可能不同 → **著录以详情页正式出版信息为准**；缺失/存疑字段写入交付「待知网核对」清单（清单在交付说明里，**不进正文著录**）。
 - 详情页返回空（页面未抓到）→ 重试一次；仍空则按检索信息著录，把缺字段登记到交付「待知网核对」清单，**不虚构卷期页码**。
+
+---
+
+## 2.6 全文下载（PDF / CAJ）
+
+**何时下载**：候选文献池锁定后（§3.4）、动笔前。目的是拿到正文而不只是检索条目——综述里的"评"要基于真实内容，不能隔着标题写。
+
+**硬前提**：知网全文下载必须有登录态且账号有权限（学校机构 IP / 机构账号 / 个人已购）。
+`~/.cnki_profile` 首次使用要登录一次，之后长期免登。**没权限就下不了，这是账号问题不是工具问题。**
+
+### 2.6.1 单篇
+
+```
+download_paper(url=<详情页URL>, prefer="auto", out_dir="")
+```
+
+- 成功返回 `{ok, path, bytes, format, meta}`，`meta` 含 title/authors/source/year/volume/issue/pages/doi
+- `meta` 是**从详情页当场读的**，比 PDF 内嵌元数据可靠，可直接用作著录核对（配合 §6 导出规则）
+- 失败返回 `{isError, error}`；需登录返回 `{isError, need_login, error}`
+- 默认保存到 `~/Downloads/cnki_papers`
+
+### 2.6.2 批量（文献池）
+
+```
+download_papers(papers=<search_cnki 结果的 papers 数组 JSON>, interval_sec=0)
+```
+
+- 一次启动浏览器，逐篇下，**篇间随机 8–15 秒**防风控（`interval_sec=0` 即默认）
+- 中途登录失效会暂停等待用户在弹窗内登录；超时则剩余标 `skipped`
+- 返回 `files[] / failures[] / skipped_items[]`
+- 有失败/跳过项时，会自动落盘 `<out_dir>/待下载清单.txt`（每行 `URL\t题名\t原因`），方便换环境重跑
+- **`failures` / `skipped_items` 不删文献**，写进交付的「待人工获取」清单
+
+### 2.6.3 格式与文件
+
+| 情况 | 行为 |
+|---|---|
+| `prefer="auto"`（默认） | 先 PDF，页面无 PDF 按钮再 CAJ |
+| 只有 CAJ（老文献、部分学位论文） | 返回 `format=caj`，需 CAJViewer 打开；`read_pdf_meta` 无法解析 CAJ |
+| 下载文件 < 10KB | 视为错误页 / 无权限占位页，**自动删除并报错** |
+| 同名文件已存在 | 自动加 `_2`、`_3`，不覆盖 |
+
+### 2.6.4 下载后取信息
+
+```
+read_pdf_meta(path=<pdf路径>, head_chars=600)
+```
+
+返回 `pages / pdf_title / pdf_author / first_page_head / citation_hint`。
+
+| 字段 | 用途 |
+|---|---|
+| `first_page_head` | 首页文本（真实摘要开头，避免转述失真） |
+| `citation_hint` | **官方「引用格式」（见下）** |
+| `pages` / `bytes` | 确认下载完整（对比知网页面显示的页数） |
+
+### 2.6.5 网络首发文献的白送福利：PDF 首页自带引用格式
+
+知网**网络首发**论文的 PDF 首页会印：
+
+```
+《中国涂料》网络首发论文
+题目： ...
+作者： 蓝席建，孙葆森，侯文虎，吴晓明，何一芳，王银璐
+收稿日期： 2026-04-29
+网络首发日期： 2026-11-30
+引用格式： 蓝席建，孙葆森，侯文虎，吴晓明，何一芳，王银璐．宁波涂料与涂装行业
+“十四五”发展回顾及“十五五”展望[J/OL]．中国涂料. https://link.cnki.net/urlid/11.3544.tq.20261130.1149.006
+```
+
+`read_pdf_meta().citation_hint` 会把这段“引用格式”抽出来（已去除尾部说明段落）。
+
+**这是网络首发文献最好的著录来源**：
+- 比点“引用”按钮稳——不触发验证码、不需额外交互
+- 自带 `[J/OL]` + `link.cnki.net/urlid` 或 DOI，正好是 GB/T 7714 网络首发的必需元素
+- 还需要人工洗一遍：全角句号 `．` → 半角 `.`，作者超 3 人加“等”，按 §6.1/§6.2 规则
+
+**非网络首发文献没有这段**，`citation_hint` 为空，此时才用 `export_gbt7714`。
+
+### 2.6.6 红线
+
+- **下载失败 ≠ 文献不存在**：权限/网络问题不能当删除文献的理由，只能标"待人工获取"
+- **不把 PDF 正文整段搬进论文**：查重红线，见 §8
+- **不压缩下载间隔**：知网有频控，别为了快把 `interval_sec` 设成 1，触发风控后整批都难办
+- **验证码/登录弹窗要等用户**：不要绕过，也不要静默重试
+
+### 2.6.7 登录自检与专用登录窗口
+
+```
+check_cnki_login()   →   {logged_in: true/false}
+cnki_login()         →   拉起专用登录窗口，等你登录并持久化
+```
+
+> ⚠️ **最大的坑：在普通浏览器（Chrome/Edge）里登录完全无效。**
+> 工具用的是 Playwright 独立 Chromium 用户目录 `~/.cnki_profile`，与日常浏览器隔离，
+> 读不到你的 cookie。必须用 `cnki_login()`（或 `tools/cnki_login.py`）弹出的**那个窗口**登录。
+> 实测：登录成功后 `~/.cnki_profile` 会出现 `Ecp_LoginStuts`（含 `UserName` 与
+> `ShowName: 机构名`）、`c_m_LinID`、`cas.<学校>.edu.cn` 等 cookie。
+> 未登录时这个 cookie 根本不存在——所以“cookie 库里没有 `Ecp_LoginStuts`”就是未登录。
+
+登录一次长期免登（实测有效期约 1 个月）。`logged_in=false` 时停下来请用户登录，
+**不要反复重试下载**。
+
+### 2.6.8 没有权限时怎么做（未连校园网 / 无机构账号）
+
+这是**常见状态**，不是异常。正确处理：
+
+1. 先跑 `check_cnki_login`，确认到底缺什么
+2. **不要反复重试下载**——每次都会失败，白耗时间还可能触发知网风控
+3. 候选表保留知网详情页 URL，写作阶段**不依赖全文**，只靠检索条目 + 摘要
+4. 批量时 `skipped_items` 自动汇成 `待下载清单.txt`，交给用户在校园网环境拿着清单重跑 `download_papers`
+5. **交付说明里必须写明「全文未下载，待校园网环境补取」**——不能让用户误以为全文已核实
+
+> ⚠️ 全文未下载 ≠ 文献可以编造。著录信息仍须过 §5 核实（检索得到 + 有溯源 URL），
+> 只是“没读过正文”的引述要更保守，不要写具体实验数字或结论细节。
+
+### 2.6.9 验证状态（交付前看这一行）
+
+| 环节 | 状态 |
+|---|---|
+| 详情页打开、`#pdfDown` / `#cajDown` 定位 | ✅ 实测 |
+| 无登录态 → 跳 `login.cnki.net` → `need_login` 判定 | ✅ 实测 |
+| 登录态识别（`Ecp_LoginStuts.UserName` 非空） | ✅ 实测（哈工程机构账号） |
+| **登录后真正下载到 PDF** | ✅ 实测：566KB/7页、1.6MB/10页、1.2MB/16页、1.5MB/22页 |
+| 元数据提取（题名/作者/刊/年卷期页） | ✅ 实测：`机床与液压 2026,54(21):57-66` 全字段正确 |
+| `citation_hint`（网络首发首页引用格式） | ✅ 实测两篇均抽取成功 |
+| 批量下载 + 间隔 + 待下载清单 | ✅ 实测 2/2 成功，间隔生效 |
+| 文件名清洗（去 `附视频`、非法字符、超长） | ✅ 实测 |
+
+已知边界：
+- 网络首发文献的 `year/volume/issue/pages` 为空是**正确行为**（知网本身就没这些字段），用 `citation_hint` 补
+- CAJ 分支的**落盘**未单独实测（当前测试的文献都有 PDF，没走到 CAJ 分支）
+- 未登录且无权限时必然下不了，这是账号/网络问题
 
 ---
 
@@ -384,13 +521,21 @@ asyncio.run(main())
 | `export_gbt7714` | **知网官方引文（v3.3+ 新增）** | url（详情页）→ 自动点“引用”→点“复制”→读剪贴板，返回知网 GB/T 7714-2025 引文（含页码/引用日期/link.cnki 链接） |
 | `format_citation` | 生成引文 | title/authors/source/year/volume/issue/pages/doi + style=`gbt7714` |
 | `browse_journals` | 期刊查询 | action=list_categories / search_journals / recent_articles |
+| `download_paper` | **单篇全文下载（v3.1 新增）** | url / out_dir / prefer=auto\|pdf\|caj / wait_login → 返回 path + meta |
+| `download_papers` | **批量下载文献池（v3.1 新增）** | papers（search_cnki 的 papers JSON）/ interval_sec（0=随机8-15s） |
+| `read_pdf_meta` | **本地 PDF 元数据（v3.1 新增）** | path → pages/pdf_title/pdf_author/first_page_head/**citation_hint**（网络首发首页引用格式） |
+| `check_cnki_login` | **登录态自检（v3.1 新增）** | 无参 → logged_in；下载/引文导出失败先跑这个 |
+| `cnki_login` | **专用登录窗口（v3.1 新增）** | 拉起 ~/.cnki_profile 的浏览器等你登录并持久化 |
 
 **工具调用顺序（写作流程中）：**
 1. 预检索：`search_cnki`（主题+综合排序 → 篇名+综述导向）
 2. 详情补全：`get_paper_detail`（缺卷期页码时）
 3. 核实：`find_best_match`（每条写入前）
-4. **引文获取：`export_gbt7714`**（每条写入参考文献前调用，直接拿知网官方引文——尤其是网络首发文献，自动含 [J/OL]+页码+引用日期+链接，**无需用户手动导出**）
-5. 引文格式化兜底：`format_citation(style="gbt7714")`（仅当 export_gbt7714 不可用时）
+4. **全文下载：`download_paper` / `download_papers`**（候选池锁定后，见 §2.6）
+5. **引文获取（按优先级）**：
+   - 已下载 PDF 且是网络首发 → `read_pdf_meta().citation_hint`（最稳，不触发验证码）
+   - 其他情况 → `export_gbt7714`（点“引用”按钮拿官方引文）
+6. 引文格式化兜底：`format_citation(style="gbt7714")`（仅当以上都不可用时）
 
 > ⚠️ **export_gbt7714 使用注意**：
 > - 使用有头浏览器 + 持久化 profile（`~/.cnki_profile`），**首次或验证码过期时会弹出浏览器窗口**，需用户手动完成一次安全验证，之后一段时间免验证（cookie 持久化）
@@ -442,7 +587,7 @@ playwright install chromium   # 若 `playwright install` 失败，可指定镜�
 ### 生效与验证
 
 1. **重启桌面应用**（MCP 配置在启动时加载，不热更新）
-2. 验证：`mcp({server: "cnki"})` 应列出 10 个工具
+2. 验证：`mcp({server: "cnki"})` 应列出 11 个工具（含 download_paper / download_papers / read_pdf_meta / check_cnki_login）
 3. 冒烟测试：`mcp({tool: "cnki_search_cnki", args: '{"query": "数字孪生", "sort": "综合", "pages": 1}'})` 应返回真实论文列表
 
 ### 常见故障
@@ -454,6 +599,12 @@ playwright install chromium   # 若 `playwright install` 失败，可指定镜�
 | 打开知网要求登录 | 未登录访问受限 | 用户在浏览器登录一次知网（插件复用 Chromium 登录态） |
 | 被引全为 0 | sort=被引 未生效 | 用 sort=综合 + 详情页补被引 |
 | 验证码弹窗 | 反爬 | 等待自动处理或降级公开渠道 |
+| 下载报「需要登录」/ 点下载跳登录页 | `~/.cnki_profile` 无登录态 | 跑 `cnki_login`，在**弹出的那个窗口**里登录 |
+| 明明登录了但工具说未登录 | 在普通 Chrome/Edge 里登录的 | 两者 profile 隔离，必须用 `cnki_login` 的专用窗口 |
+| 下载报「来源应用不正确(01)」 | 直接 GET 了 `bar.cnki.net` 下载链接 | 已知限制：必须真实点击按钮，不能直连下载地址 |
+| 下载到的是 HTML 页面 | 无全文权限 / 未登录 / 被频控拦 | 工具会按文件头识别并自动删除；换有权限的账号或校内 IP |
+| 升级后 `download_paper` 消失 | `pip install -U` 覆盖了 site-packages 补丁 | 按 `tools/cnki_mcp_patches/README.md` 重打补丁 |
+| 下载与引文导出同时调用报 profile 锁冲突 | Chromium 同 user_data_dir 不能双开 | 已用 `profile_lock.py` 串行化；若仍报错，说明改包时漏了该文件 |
 
 ---
 

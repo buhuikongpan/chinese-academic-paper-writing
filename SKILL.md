@@ -2,6 +2,7 @@
 name: chinese-academic-paper-writing
 description: 写中文论文/研究报告/文献综述/课程报告/课程设计说明书/本科毕业论文。文献走知网 MCP 主路径（预检索→初筛→候选表交用户确认→逐条核实→按首次出现顺序编号，MCP 不可用则显式降级公开渠道），引用依 GB/T 7714-2025、结构依 GB/T 7713.1-2025。版式不设硬约束（校发模板或 Word 默认，只硬性要求表格字体与图题表题位置）。强制三段式「询问→工作→复核」，去 AI 味双档量化质检，交付前跑引用编号/AI 味/查重三项校验。
 version: 7.0.0
+disable-model-invocation: true   # 保持手动调用：只在 /skill:chinese-academic-paper-writing 时加载
 tags:
   - academic
   - paper
@@ -19,8 +20,12 @@ related_skills:
 
 ## 自检（加载后第一步，详见 `references/cnki-workflow.md` §0）
 
-1. **cnki MCP**：能列出知网检索/详情/导出工具 → 走知网主路径。
-2. 不可用 → **主动问用户是否配置，绝不静默跳过**；用户同意才装（`pip install cnki-mcp-server` + `playwright install chromium` + 写入 MCP 配置），装完告知需重启宿主，本会话降级公开渠道并标 `source_degraded`。
+1. **cnki MCP**：能列出知网检索/详情/导出/下载工具 → 走知网主路径。
+   - 关键区分：**检索只需 MCP 可用**；**全文下载另需知网登录态**（`check_cnki_login`）
+   - 下载前先确认 `~/.cnki_profile` 已登录（用 `cnki_login` 的专用窗口，**不是普通 Chrome/Edge**）
+   - 检索能通但下载报 `need_login` → 不是故障，是没登录/无权限，按 `cnki-workflow.md` §2.6.8 处理并明确告知用户
+2. 不可用 → **主动问用户是否配置，绝不静默跳过**；用户同意才装（`pip install cnki-mcp-server` + `playwright install chromium` + 写入 MCP 配置 + 打本地补丁），装完告知需重启宿主，本会话降级公开渠道并标 `source_degraded`。
+   > ⚠️ 全文下载与 `export_gbt7714` 是本地补丁，`pip install -U` 会覆盖。备份与重打步骤见 `tools/cnki_mcp_patches/README.md`。
 3. 公开渠道兜底（检索式仿知网）；涉及学位论文等高质量资源时问用户知网访问权限。
 
 > 知网前端改版会让选择器失效、`sort="被引"` 可能不生效：MCP 是主路径但不是唯一路径，任一环节失败都**显式降级并标记**，绝不静默损失保真。
@@ -48,7 +53,7 @@ related_skills:
 
 ### ② 工作
 
-- **文献**：预检索 → 初筛 → 候选表交用户确认 → 锁定文献池 → 写作 → 终稿核实（`references/cnki-workflow.md` §1–§6）。
+- **文献**：预检索 → 初筛 → 候选表交用户确认 → 锁定文献池 → 下载全文（可选，需登录）→ 写作 → 终稿核实（`references/cnki-workflow.md` §1–§6）。
 - **生成**：按 `environment` 取 `references/office-env.md` 矩阵里的对应格；文档用 `tools/md_to_docx.py`（`--template word` 默认 / `standard` 开箱版式 / `<校模板路径>`）。
 - **去 AI 味**：把 ① 所选档位的硬约束**写进当前写作指令**（`references/humanizer-academic.md` §〇），不是写完再对照。
 - **内容**：选题、论证、方法、讨论按 `references/academic-content.md`。
@@ -113,7 +118,7 @@ related_skills:
 | `references/office-env.md` | environment 唯一来源：Word/WPS/未知 × 联动/静态 → 生成路径与刷新方式 |
 | `references/gotchas.md` | 反面教材库（交付前、改动工具前必读） |
 | `references/citation-refs.md` | 引用标注、参考文献格式、域联动、诚信红线 |
-| `references/cnki-workflow.md` | 知网工作流、MCP 部署与故障、透明保险丝 |
+| `references/cnki-workflow.md` | 知网工作流、MCP 部署与故障、全文下载与登录、透明保险丝 |
 | `references/humanizer-academic.md` | 去 AI 味：A/B 档阈值（唯一来源）、分级禁用词、改写方向 |
 | `references/ai-detector.md` | AI 味量化评分脚本说明 |
 | `references/academic-content.md` | 内容方法论：选题 / 论证 / 方法 / 讨论 |
@@ -123,4 +128,4 @@ related_skills:
 | `references/engineering-formula-format.md` | 机械类公式 / 公差格式 |
 | `references/gbt-7713-2-appendix-b.md` | GB/T 7713.2 附录B 字号字体（投期刊时参考） |
 
-`tools/`：`md_to_docx.py`（markdown→docx）· `ref_numberizer.py`（编号分配）· `wps_cross_refs.py`（REF 域联动）· `wps_link_refs.py`（书签超链接，备选）· `toc_refresher.py`（COM 刷新）· `wps_refresh_fields.js`（WPS 宏）· `check_docx.py`（终稿校验）· `ai_detector.py`（AI 味评分）。用法见 `README.md` 与各脚本 `--help`。
+`tools/`：`md_to_docx.py`（markdown→docx）· `ref_numberizer.py`（编号分配）· `wps_cross_refs.py`（REF 域联动）· `wps_link_refs.py`（书签超链接，备选）· `toc_refresher.py`（COM 刷新）· `wps_refresh_fields.js`（WPS 宏）· `check_docx.py`（终稿校验）· `ai_detector.py`（AI 味评分）· `cnki_login.py`（知网专用登录窗口）· `cnki_mcp_patches/`（cnki_mcp 本地补丁备份）。用法见 `README.md` 与各脚本 `--help`。
